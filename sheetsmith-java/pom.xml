@@ -19,6 +19,7 @@
         <java.version>25</java.version>
         <apache-poi.version>5.5.1</apache-poi.version>
         <spring-ai.version>2.0.1</spring-ai.version>
+        <llm-profiles.version>0.1.0-SNAPSHOT</llm-profiles.version>
         <lombok.version>1.18.38</lombok.version>
     </properties>
 
@@ -68,6 +69,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Named LLM profiles over Spring AI: builds the vendor clients from the saved settings,
+             swaps them when the settings change, and accounts for every call. -->
+        <dependency>
+            <groupId>io.github.mishastoyanov</groupId>
+            <artifactId>llm-profiles-spring-boot-starter</artifactId>
+            <version>${llm-profiles.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-ollama</artifactId>

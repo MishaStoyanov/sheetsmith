@@ -286,19 +286,20 @@ key brought the context down. The base `application.yaml` also sets every *other
 (`embedding`, `image`, `moderation`, `audio.*`) to `none` — a provider starter auto-configures those
 too, and each insists on a key at startup even though this app only ever uses chat.
 
-**The profiles configure a bean nothing reads.** Both callers — `AiPlanningService` and
-`ChatLlmService` — ask `LlmClientFactory` for a `ChatModel` built from the settings row in the
-database, because the provider and its key are the user's to change at runtime rather than the
-operator's to fix at startup. The profiles remain because they still switch off the auto-configuration
-that would otherwise demand a key for every provider on the classpath.
+**The calls go through `llm-profiles`.** `SettingsLlmConfigSource` turns the settings row in the
+database into one vendor and two profiles, `planner` and `chat`, because the provider and its key are
+the user's to change at runtime rather than the operator's to fix at startup. `LlmClientFactory`
+refreshes the registry when those settings change and hands the caller a profile as a `ChatModel`.
+The Spring profiles remain because they switch off the auto-configuration that would otherwise demand
+a key for every provider on the classpath.
 
-**Spring AI 2 does not talk to the providers itself.** It takes a client built with the vendor's own
-SDK, so `LlmClientFactory` hands `OpenAiChatModel` an `OpenAIClient` and `AnthropicChatModel` an
-`AnthropicClient`. Those SDKs split their transport into a separate artifact, which is why
-`openai-java-client-okhttp` and `anthropic-java-client-okhttp` are declared by name and pinned to
-the versions spring-ai already resolves — a transport newer than the core it plugs into fails at
-runtime, not at compile time. Gemini and DeepSeek ride the OpenAI client with a substituted base
-URL, which is the whole of their support.
+**A local model is told its limits on every call.** `LocalModelOptions` puts the context size, the
+answer ceiling, temperature, keep-alive and "no thinking" on each Ollama request, read from the values
+in `application-ollama.yaml`. Without them Ollama sizes the context by the card's memory, the action
+catalog is cut, and the answer comes back empty. Waiting is bounded at ten minutes with one retry.
+
+Gemini and DeepSeek are reached through the OpenAI wire protocol with a substituted base URL, which
+is the whole of their support.
 
 ### Storage & concurrency
 

@@ -98,7 +98,7 @@ public class ChatLlmService {
      */
     private ChatCall call(String system, String user) {
         LlmSettingsDto settings = llmSettingsService.active();
-        ChatModel chatModel = llmClientFactory.getChatModel(settings);
+        ChatModel chatModel = llmClientFactory.getChatModel(settings, SettingsLlmConfigSource.CHAT);
         ChatClient chatClient = ChatClient.builder(chatModel).defaultSystem(system).build();
 
         try {
