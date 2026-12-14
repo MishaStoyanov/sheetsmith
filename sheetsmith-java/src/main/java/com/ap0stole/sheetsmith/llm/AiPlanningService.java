@@ -96,7 +96,7 @@ public class AiPlanningService {
      */
     private PlanningResult callAndParse(String userMessage) {
         LlmSettingsDto settings = llmSettingsService.active();
-        ChatModel chatModel = llmClientFactory.getChatModel(settings);
+        ChatModel chatModel = llmClientFactory.getChatModel(settings, SettingsLlmConfigSource.PLANNER);
         ChatClient chatClient = ChatClient.builder(chatModel).defaultSystem(systemPrompt).build();
 
         ChatResponse response;
