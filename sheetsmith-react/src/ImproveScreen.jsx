@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import HealthPanel from './HealthPanel';
 import Button from './components/Button.jsx';
 import SheetGrid from './SheetGrid.jsx';
 import SuggestionsPanel from './SuggestionsPanel.jsx';
@@ -510,6 +511,17 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 </div>
               )}
             </div>
+
+            {stage === 'upload' && (
+              <HealthPanel
+                sessionId={chatSessionId}
+                revision={revision}
+                onFix={text => {
+                  setPrompt(current => (current.trim() ? `${current.trim()}\n${text}` : text));
+                  promptField.current?.focus();
+                }}
+              />
+            )}
 
             {/* Footer */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px 16px', borderTop: '1px solid var(--border)' }}>

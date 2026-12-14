@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.domain.dto.DocumentSessionDto;
 import com.ap0stole.sheetsmith.domain.dto.chat.*;
 import com.ap0stole.sheetsmith.services.DocumentSessionService;
@@ -81,6 +82,14 @@ public class ChatController {
     }
 
     /** The current working copy — the frontend re-fetches this whenever a turn changed the sheet. */
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Check the document's health",
+            description = "What looks wrong in the current revision: numbers stored as text, mixed spellings, duplicates and the like. No model is called.")
+    @GetMapping("/{sessionId}/health")
+    public ResponseEntity<List<HealthCheck.Finding>> health(@PathVariable String sessionId) {
+        return ResponseEntity.ok(sessionService.health(sessionId));
+    }
+
     @PreAuthorize("@access.maySeeSession(#sessionId)")
     @Operation(summary = "Download the current working copy")
     @ApiResponse(responseCode = "404", description = "No such session, or its working copy is gone.",

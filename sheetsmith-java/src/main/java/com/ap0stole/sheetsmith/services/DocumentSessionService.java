@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services;
 
+import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.configs.FileStorageConfig;
 import com.ap0stole.sheetsmith.domain.dto.ExcelSchemaDto;
 import com.ap0stole.sheetsmith.domain.dto.SheetSchemaDto;
@@ -53,6 +54,7 @@ public class DocumentSessionService {
     private static final String REVISION_PREFIX = "rev-";
 
     private final FileStorageConfig storageConfig;
+    private final HealthCheck healthCheck;
     private final DocumentSessionRepository sessionRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatStepRepository stepRepository;
@@ -108,6 +110,18 @@ public class DocumentSessionService {
     public DocumentSessionDto describe(String sessionId) {
         DocumentSession session = sessionOf(sessionId);
         return describe(session, session.getCurrentRevision(), schema(session));
+    }
+
+    /** What looks wrong in the current revision; see {@link HealthCheck}. */
+    @Transactional(readOnly = true)
+    public List<HealthCheck.Finding> health(String sessionId) {
+        DocumentSession session = sessionOf(sessionId);
+        try (InputStream in = Files.newInputStream(currentPath(session));
+             XSSFWorkbook workbook = new XSSFWorkbook(in)) {
+            return healthCheck.check(workbook);
+        } catch (IOException e) {
+            throw new ApiException(ErrorCode.PROCESSING_ERROR, "Could not read the document: " + e.getMessage());
+        }
     }
 
     /** Keeps a session alive while it is being used — cleanup only removes idle ones. */
