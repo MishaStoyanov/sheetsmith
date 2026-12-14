@@ -58,8 +58,8 @@ class ChatDisabledTest {
         contexts.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeansOfType(QueryTool.class))
-                    .as("READ_RANGE, AGGREGATE, FIND_ROWS, DESCRIBE_COLUMN, EVAL_FORMULA")
-                    .hasSize(5);
+                    .as("READ_RANGE, AGGREGATE, FIND_ROWS, DESCRIBE_COLUMN, EVAL_FORMULA, GET_SCHEMA, RUN_SQL")
+                    .hasSize(7);
         });
     }
 

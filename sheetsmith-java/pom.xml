@@ -19,6 +19,7 @@
         <java.version>25</java.version>
         <apache-poi.version>5.5.1</apache-poi.version>
         <spring-ai.version>2.0.1</spring-ai.version>
+        <duckdb.version>2.0.1.0</duckdb.version>
         <llm-profiles.version>0.1.0-SNAPSHOT</llm-profiles.version>
         <lombok.version>1.18.38</lombok.version>
     </properties>
@@ -69,6 +70,12 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- An in-process, in-memory copy of the sheets for the chat to query with SQL. -->
+        <dependency>
+            <groupId>org.duckdb</groupId>
+            <artifactId>duckdb_jdbc</artifactId>
+            <version>${duckdb.version}</version>
+        </dependency>
         <!-- Named LLM profiles over Spring AI: builds the vendor clients from the saved settings,
              swaps them when the settings change, and accounts for every call. -->
         <dependency>
