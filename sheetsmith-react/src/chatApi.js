@@ -159,3 +159,10 @@ export async function deleteChatSession(sessionId) {
     throw new Error(await readErrorMessage(res, `Could not close chat: ${res.status}`));
   }
 }
+
+// What looks wrong in the current revision. Rules on the server, no model involved.
+export async function getHealth(sessionId) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/health`);
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not check the sheet: ${res.status}`));
+  return res.json(); // [{sheet, column, problem, count, instruction}]
+}

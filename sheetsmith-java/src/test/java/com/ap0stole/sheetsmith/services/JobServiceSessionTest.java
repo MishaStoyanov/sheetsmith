@@ -129,7 +129,7 @@ class JobServiceSessionTest {
                         ? List.of(ActionResult.failure(call.getArgument(3), "ADD_SHEET", 0, "sheet already exists"))
                         : applySheet(call.getArgument(0), call.getArgument(1), call.getArgument(3)));
 
-        sessionService = new DocumentSessionService(storageConfig, sessionRepository, messageRepository,
+        sessionService = new DocumentSessionService(storageConfig, new com.ap0stole.sheetsmith.services.excel.query.HealthCheck(), sessionRepository, messageRepository,
                 mock(ChatStepRepository.class), new SessionSchemaCache(new SchemaExtractorService(new ChatConfig())), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
 

@@ -149,7 +149,7 @@ class SessionWriterConcurrencyTest {
         SchemaExtractorService schemaExtractor = new SchemaExtractorService(new ChatConfig());
         SessionLockRegistry sessionLocks = new SessionLockRegistry();
 
-        sessionService = new DocumentSessionService(storageConfig, sessionRepository, messageRepository,
+        sessionService = new DocumentSessionService(storageConfig, new com.ap0stole.sheetsmith.services.excel.query.HealthCheck(), sessionRepository, messageRepository,
                 mock(ChatStepRepository.class), new SessionSchemaCache(schemaExtractor), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
         agentService = new ChatAgentService(sessionService, toolRegistry, chatLlmService, new ChatConfig(),
