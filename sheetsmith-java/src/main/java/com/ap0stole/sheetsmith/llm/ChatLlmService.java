@@ -105,6 +105,12 @@ public class ChatLlmService {
             ChatResponse response = chatClient.prompt().user(user).call().chatResponse();
             String raw = textOf(response);
             if (raw == null || raw.isBlank()) {
+                // An empty answer is not an error anywhere in the stack, so this line is the only
+                // evidence of why: a full context, a ceiling, or a reply that was all reasoning.
+                log.warn("Chat model returned an empty response — finishReason={}, usage={}",
+                        response != null && response.getResult() != null
+                                ? response.getResult().getMetadata().getFinishReason() : "none",
+                        response != null ? response.getMetadata().getUsage() : "none");
                 throw new ApiException(ErrorCode.LLM_FAILURE, "The AI returned an empty response — try again");
             }
             return new ChatCall(parse(raw), TokenUsage.from(response), LlmEngine.of(settings));

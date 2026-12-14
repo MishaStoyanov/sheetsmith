@@ -38,6 +38,11 @@ public class LocalModelOptions implements LlmOptionsCustomizer {
             ollama.keepAlive(keepAlive);
             // Both flows want one JSON object; thinking spends the answer's room before writing it.
             ollama.disableThinking();
+            if (SettingsLlmConfigSource.CHAT.equals(profile)) {
+                // A chat step is one JSON object. Left free, a model can answer in its own
+                // tool-call markup, which Ollama strips, and the reply arrives empty.
+                ollama.format("json");
+            }
         }
     }
 }
