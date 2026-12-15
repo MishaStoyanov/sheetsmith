@@ -375,6 +375,18 @@ class SecurityMatrixTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/chat/sessions/" + sessionId + "/messages/1/plan").header("Authorization", asPeer))
                 .andExpect(status().isForbidden());
+        // Comparing reads both documents, so seeing one of them is not enough.
+        String own = openSession(asPeer);
+        mvc.perform(get("/api/reconcile/suggest?left=" + own + "&right=" + sessionId).header("Authorization", asPeer))
+                .andExpect(status().isForbidden());
+        for (String path : new String[]{"/api/reconcile", "/api/reconcile/report"}) {
+            mvc.perform(post(path).header("Authorization", asPeer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"left\":{\"sessionId\":\"" + sessionId + "\",\"sheet\":\"S\",\"keys\":[\"A\"]},"
+                                    + "\"right\":{\"sessionId\":\"" + own + "\",\"sheet\":\"S\",\"keys\":[\"A\"]}}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/reconcile/suggest?left=" + own + "&right=" + own).header("Authorization", asPeer))
+                .andExpect(status().isOk());
         mvc.perform(post("/api/recipes/1/plan").header("Authorization", asPeer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + sessionId + "\"}"))
                 .andExpect(status().isForbidden());

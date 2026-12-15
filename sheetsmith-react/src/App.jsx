@@ -3,11 +3,12 @@ import { themes } from './theme.js';
 import AppShell from './AppShell.jsx';
 import AnalyticsScreen from './AnalyticsScreen.jsx';
 import PricesScreen from './PricesScreen.jsx';
-import { ChartIcon, ChatIcon, ClockIcon, SheetIcon, TagIcon, UsersIcon } from './components/NavIcons.jsx';
+import { ChartIcon, ChatIcon, ClockIcon, CompareIcon, SheetIcon, TagIcon, UsersIcon } from './components/NavIcons.jsx';
 import ImproveScreen from './ImproveScreen.jsx';
 import UsersScreen from './UsersScreen.jsx';
+import CompareScreen from './CompareScreen.jsx';
 import HistoryScreen from './HistoryScreen.jsx';
-import { rememberDocument } from './openDocument.js';
+import { forgetDocuments } from './openDocument.js';
 import LoginScreen from './LoginScreen.jsx';
 import NotFound from './NotFound.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -106,7 +107,7 @@ export default function App() {
 
   const handleSignOut = async () => {
     await logout();
-    rememberDocument(null);
+    forgetDocuments();
     setUser(null);
     go('improve');
   };
@@ -141,6 +142,7 @@ export default function App() {
   const tabs = [
     { route: 'improve', label: 'Improve', icon: <SheetIcon /> },
     ...(capabilities.chatEnabled ? [{ route: 'chat', label: 'Chat', icon: <ChatIcon /> }] : []),
+    { route: 'compare', label: 'Compare', icon: <CompareIcon /> },
     { route: 'history', label: 'History', icon: <ClockIcon /> },
     { route: 'analytics', label: 'Analytics', icon: <ChartIcon /> },
     // Beside analytics rather than inside settings: settings are about which model this instance
@@ -160,6 +162,7 @@ export default function App() {
   const screens = {
     improve: documentScreen('improve'),
     ...(capabilities.chatEnabled ? { chat: documentScreen('chat') } : {}),
+    compare: <CompareScreen />,
     history: <HistoryScreen authEnabled={capabilities.authEnabled} mayDelete={mayDelete} />,
     analytics: <AnalyticsScreen theme={theme} user={user} />,
     prices: <PricesScreen mayDelete={mayDelete} mayEdit={mayConfigure} />,
