@@ -151,14 +151,14 @@ class SessionWriterConcurrencyTest {
 
         sessionService = new DocumentSessionService(storageConfig, new com.ap0stole.sheetsmith.services.excel.query.HealthCheck(), sessionRepository, messageRepository,
                 mock(ChatStepRepository.class), new SessionSchemaCache(schemaExtractor), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
-                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
+                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)), mock(com.ap0stole.sheetsmith.services.DataModeService.class));
         agentService = new ChatAgentService(sessionService, mock(com.ap0stole.sheetsmith.services.JobService.class), toolRegistry, chatLlmService, new ChatConfig(),
                 errorScanner, new ObjectMapper(), sessionLocks, mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 mock(com.ap0stole.sheetsmith.services.BudgetService.class),
                 java.time.Clock.systemDefaultZone());
         jobService = new JobService(jobRepository, actionResultRepository, new FileStorageService(storageConfig, TestStorage.storage(storageConfig)),
                 schemaExtractor, planningService, automationService, actionRegistry,
-                mock(PathGuard.class), new Semaphore(1), sessionService, sessionLocks,
+                mock(PathGuard.class), new Semaphore(1), sessionService, mock(com.ap0stole.sheetsmith.services.DataModeService.class), sessionLocks,
                 new com.ap0stole.sheetsmith.auth.CurrentUser(),
                 mock(com.ap0stole.sheetsmith.repository.UserRepository.class), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 // No budget in these: they are about the session chain, and a spend ceiling that

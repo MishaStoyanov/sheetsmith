@@ -2,5 +2,5 @@
 body { margin: 0; }
 input::placeholder { color: var(--text-faint); }
 
-/* The painted circle shows the focus its invisible input has. */
-.ss-radio:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The painted choice shows the focus its invisible input has. */
+.ss-choice:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

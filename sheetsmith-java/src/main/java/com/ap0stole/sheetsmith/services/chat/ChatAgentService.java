@@ -113,7 +113,7 @@ public class ChatAgentService {
         String history = sessionService.recentHistoryPrompt(sessionId, chatConfig.getHistoryMessages());
         sessionService.note(session, ChatRole.USER, text, null);
 
-        AccessPolicy policy = session.accessPolicy();
+        AccessPolicy policy = sessionService.accessPolicy(session);
 
         // Most turns are questions, so the model starts with the compact action index and only
         // gets the full editing rules if it actually reaches for an action — unless the deployment

@@ -64,6 +64,7 @@ public class DocumentSessionService {
     private final SessionSchemaCache schemaCache;
     private final UsageRecorder usageRecorder;
     private final WorkVisibility visibility;
+    private final DataModeService dataModes;
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -319,9 +320,10 @@ public class DocumentSessionService {
     @Transactional(readOnly = true)
     public String recentHistoryPrompt(String sessionId, int limit) {
         List<ChatMessage> messages = messageRepository.findBySessionIdOrderByIdAsc(sessionId);
+        LocalDateTime narrowed = dataModes.narrowedAt().orElse(null);
         return messages.stream()
-                .filter(m -> m.getSession() == null || m.getSession().getAccessChangedAt() == null
-                        || !m.getCreatedAt().isBefore(m.getSession().getAccessChangedAt()))
+                .filter(m -> !before(m, m.getSession() == null ? null : m.getSession().getAccessChangedAt()))
+                .filter(m -> !before(m, narrowed))
                 .filter(m -> m.getContent() != null && !m.getContent().isBlank())
                 .skip(Math.max(0, messages.size() - limit))
                 .map(m -> switch (m.getRole()) {
@@ -332,11 +334,20 @@ public class DocumentSessionService {
                 .collect(Collectors.joining("\n"));
     }
 
+    private static boolean before(ChatMessage message, LocalDateTime change) {
+        return change != null && message.getCreatedAt().isBefore(change);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /** What the instance allows, less what the person has hidden in this document. */
+    public AccessPolicy accessPolicy(DocumentSession session) {
+        return new AccessPolicy(dataModes.current(), session.getHiddenColumns());
+    }
 
     /** The document as the model is told about it, in the chat and in the improve flow alike. */
     public String tableContext(DocumentSession session) {
-        AccessPolicy policy = session.accessPolicy();
+        AccessPolicy policy = accessPolicy(session);
         String context = schemaCache.get(session.getId(), session.getCurrentRevision(),
                 currentPath(session).toString(), policy).toPromptString();
         String limits = switch (policy.mode()) {

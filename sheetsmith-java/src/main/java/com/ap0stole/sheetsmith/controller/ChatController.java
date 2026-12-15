@@ -105,15 +105,16 @@ public class ChatController {
     }
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")
-    @Operation(summary = "What the AI may read of the document")
+    @Operation(summary = "What the AI may read of the document",
+            description = "The mode is the instance's own and is changed in the settings; the hidden columns belong to this document.")
     @GetMapping("/{sessionId}/access")
     public ResponseEntity<DataAccessDto> access(@PathVariable String sessionId) {
         return ResponseEntity.ok(dataAccess.get(sessionId));
     }
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")
-    @Operation(summary = "Change what the AI may read of the document",
-            description = "Replaces the whole choice: the mode and the hidden columns. Applies from the next question; earlier answers are no longer shown to the model.")
+    @Operation(summary = "Hide columns or sheets from the AI",
+            description = "Replaces the whole list. Applies from the next question; earlier answers are no longer shown to the model.")
     @ApiResponse(responseCode = "400", description = "A hidden sheet or column is not in the document.",
             content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @PutMapping("/{sessionId}/access")

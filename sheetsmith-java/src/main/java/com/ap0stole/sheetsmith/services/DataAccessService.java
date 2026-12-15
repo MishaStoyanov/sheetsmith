@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Reads and changes what the model may be given from one document. */
+/** Reads and changes what is kept from the model in one document. */
 @Service
 @RequiredArgsConstructor
 public class DataAccessService {
@@ -41,28 +41,28 @@ public class DataAccessService {
 
     public DataAccessDto get(String sessionId) {
         DocumentSession session = sessions.require(sessionId);
-        return describe(session, session.accessPolicy());
+        return describe(session, sessions.accessPolicy(session));
     }
 
     /** Under the session's lock: a turn in progress finishes under the rules it started with. */
     public DataAccessDto update(String sessionId, DataAccessRequest request) {
-        AccessPolicy policy = new AccessPolicy(request.mode(), request.hidden().stream()
-                .map(h -> new HiddenColumn(h.sheet(), h.column())).distinct().toList());
+        List<HiddenColumn> hidden = request.hidden().stream()
+                .map(h -> new HiddenColumn(h.sheet(), h.column())).distinct().toList();
         return locks.withSession(sessionId, () -> {
             DocumentSession session = sessions.require(sessionId);
-            DataAccessDto result = describe(session, policy);
+            DataAccessDto result = describe(session,
+                    new AccessPolicy(sessions.accessPolicy(session).mode(), hidden));
             if (!result.missing().isEmpty()) {
                 throw new ApiException(ErrorCode.VALIDATION_ERROR,
                         "Not in this document: " + names(result.missing()), "hidden");
             }
-            if (policy.equals(session.accessPolicy())) {
+            if (hidden.equals(session.getHiddenColumns())) {
                 return result;
             }
-            session.setDataMode(policy.mode());
-            session.setHiddenColumns(policy.hidden());
+            session.setHiddenColumns(hidden);
             session.setAccessChangedAt(LocalDateTime.now(ZoneId.systemDefault()));
             repository.save(session);
-            sessions.note(session, ChatRole.SYSTEM, summary(policy), null);
+            sessions.note(session, ChatRole.SYSTEM, "Hidden from the AI: " + (hidden.isEmpty() ? "nothing" : names(hidden)) + ".", null);
             return result;
         });
     }
@@ -98,16 +98,6 @@ public class DataAccessService {
             }
         }
         return columns;
-    }
-
-    private static String summary(AccessPolicy policy) {
-        String mode = switch (policy.mode()) {
-            case FULL -> "values of each step";
-            case TOTALS -> "totals only";
-            case STRUCTURE -> "structure only";
-        };
-        return "The AI may now read: " + mode + ". Hidden from it: "
-                + (policy.hidden().isEmpty() ? "nothing" : names(policy.hidden())) + ".";
     }
 
     private static String names(List<HiddenColumn> columns) {

@@ -68,6 +68,7 @@ public class JobService {
     private final PathGuard pathGuard;
     private final Semaphore jobSemaphore;
     private final DocumentSessionService documentSessionService;
+    private final DataModeService dataModes;
     private final SessionLockRegistry sessionLocks;
     private final CurrentUser currentUser;
     private final UserRepository users;
@@ -335,7 +336,8 @@ public class JobService {
 
         try {
             JobRecord job = startJob(jobId, inputPath);
-            List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan, AccessPolicy.OPEN);
+            List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan,
+                    new AccessPolicy(dataModes.current(), List.of()));
             finalizeJob(job, results, resultPath);
         } catch (Exception e) {
             log.error("Job {} failed with exception", jobId, e);
@@ -363,7 +365,7 @@ public class JobService {
 
                 JobRecord job = startJob(jobId, inputPath);
                 List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan,
-                        session.accessPolicy());
+                        documentSessionService.accessPolicy(session));
                 JobStatus status = finalizeJob(job, results, resultPath);
 
                 // A job that changed nothing must not spend a revision — undo would step over a no-op.

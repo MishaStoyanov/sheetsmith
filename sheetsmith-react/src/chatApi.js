@@ -182,11 +182,11 @@ export async function getAccess(sessionId) {
 }
 
 // hidden: [{ sheet, column }], a null column meaning the whole sheet.
-export async function saveAccess(sessionId, mode, hidden) {
+export async function hideFromAi(sessionId, hidden) {
   const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/access`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode, hidden }),
+    body: JSON.stringify({ hidden }),
   });
   if (!res.ok) throw new Error(await readErrorMessage(res, `Could not save: ${res.status}`));
   return res.json();

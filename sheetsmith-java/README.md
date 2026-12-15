@@ -143,18 +143,22 @@ mvn spring-boot:run
 
 ## What the AI may read
 
-Each document has its own setting, above the recipes on the improve screen, or
-`PUT /api/chat/sessions/{id}/access`:
-
-```json
-{ "mode": "TOTALS", "hidden": [{ "sheet": "Staff", "column": "Salary" }, { "sheet": "Rates", "column": null }] }
-```
+**How much** is one answer for the whole instance: Settings → AI access, or
+`PUT /api/settings/data-access` with `{ "mode": "TOTALS" }`. Administrators and the superadmin set it;
+it holds from the next question, in open documents too.
 
 | Mode | What the model can be given |
 |---|---|
 | `FULL` | what each step returns, within the usual limits |
 | `TOTALS` | `SUM`, `AVG`, `COUNT` and `COUNT_DISTINCT` over at least five values; smaller groups are counted, not shown |
 | `STRUCTURE` | sheet names, column titles, types, ranges and formula text |
+
+**Which columns not at all** belongs to the document: "Hide from AI" on the improve screen and in the
+chat, or `PUT /api/chat/sessions/{id}/access`. It can only take away from what the mode allows.
+
+```json
+{ "hidden": [{ "sheet": "Staff", "column": "Salary" }, { "sheet": "Rates", "column": null }] }
+```
 
 A hidden column (`column: null` hides the sheet) is taken out of the copy of the workbook the chat
 works on, below every tool. A formula over it, already in the file or written by the model, reads as
@@ -167,7 +171,8 @@ What holds:
   another one) is refused, in the chat and in improve;
 - a hidden column that was renamed closes its whole sheet, and a renamed sheet closes the document,
   until somebody chooses again;
-- after a change the model no longer gets the earlier conversation, which may repeat what is now hidden.
+- after a narrower mode or a change of hidden columns the model no longer gets the earlier
+  conversation, which may repeat what it may not read now.
 
 What does not:
 
@@ -675,7 +680,7 @@ GET    /api/chat/sessions/{id}/messages   full history with step chains
 GET    /api/chat/sessions/{id}/file       current working copy (.xlsx)
 POST   /api/chat/sessions/{id}/edits      manual grid edits → one revision (see below)
 GET    /api/chat/sessions/{id}/access     what the AI may read
-PUT    /api/chat/sessions/{id}/access     { "mode": "TOTALS", "hidden": [...] } — replaces the choice
+PUT    /api/chat/sessions/{id}/access     { "hidden": [...] } — replaces the hidden columns
 POST   /api/chat/sessions/{id}/revert     { "revision": 3 } — undo, append-only
 DELETE /api/chat/sessions/{id}
 ```

@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * What the model may read of a document, against what the document holds now.
  *
- * @param mode    how much of the visible data it may be given
+ * @param mode    how much of the visible data it may be given. Set for the whole instance, shown here so
+ *                that a refusal can be explained
  * @param sheets  every sheet with its titled columns
  * @param missing hidden columns that are no longer where they were. Until the choice is made again,
  *                their sheets are closed to the model entirely

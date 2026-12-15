@@ -71,6 +71,8 @@ class ChatAgentServiceTest {
 
         when(sessionService.require(SESSION_ID)).thenReturn(session);
         when(sessionService.recentHistoryPrompt(anyString(), anyInt())).thenReturn("");
+        when(sessionService.accessPolicy(session))
+                .thenReturn(com.ap0stole.sheetsmith.services.excel.access.AccessPolicy.OPEN);
         when(sessionService.tableContext(session)).thenReturn("Sheet 0: \"Sales\"");
         when(sessionService.currentPath(session)).thenReturn(workbookPath);
         when(sessionService.note(any(), any(), anyString(), any())).thenAnswer(call -> {
