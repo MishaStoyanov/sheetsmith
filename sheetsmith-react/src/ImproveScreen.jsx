@@ -549,7 +549,9 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                     : sessionPreparing
                       ? 'Preparing your sheet…'
                       : providerMode === 'CLOUD'
-                        ? 'Cloud mode — only the sheet schema is shared, never your cell data'
+                        ? capabilities.sendsOnlyStructure
+                          ? 'Cloud mode — only the sheet structure is sent, not the cells of your rows'
+                          : 'Cloud mode — Improve sends the sheet structure; Chat also sends the values its queries return'
                         : 'Local mode — your file never leaves this machine'}
                 </span>
               </div>

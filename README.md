@@ -76,13 +76,25 @@ what would change and writes nothing until you say so.
 
 ![Prices: what each model charges per million tokens, in and out, and when each was last checked](docs/prices.png)
 
+## Beyond one instruction
+
+- **Health check.** On upload, plain rules on the server list what looks wrong: numbers and dates
+  stored as text, mixed spellings, phone formats, duplicate rows, gaps and formula errors. No model
+  is involved. A finding with a safe fix drops its instruction into the improve box.
+- **Recipes.** Save an approved plan and apply it to the next file of the same kind. Columns are found
+  by their titles and ranges stretch to the new number of rows. No model is called; a step that cannot
+  be moved for certain is refused with the reason.
+- **SQL in the chat.** `GET_SCHEMA` and `RUN_SQL` let it group, join sheets and rank. The database is
+  a throwaway copy with no access to files or the network.
+
 ## The model does not read your table
 
 The engine is built the other way round from most spreadsheet assistants. The model is handed the
 **structure** — sheet names, column headers and how each column stores its values, ranges, the
 formulas already present — and then has to
 *ask* for computations: sum this column, find these rows, evaluate this formula. Java runs them
-with Apache POI and hands back only the small result.
+with Apache POI, or as one read-only SQL query over an in-memory DuckDB copy of the sheets, and hands
+back only the small result.
 
 So an answer like *"Widget A sold most, 1 240 units"* is produced from a `MAX` the engine ran, not
 from a model that read 50 000 rows. It also means every answer is auditable: each chat reply carries
@@ -90,8 +102,9 @@ the chain of steps that produced it, written in plain language rather than as to
 
 Two things to be precise about, because a privacy claim is worth only its exceptions:
 
-- **Chat tools return real cell values** — the ones its own queries produce. The model never
-  receives the whole table, only the result of each step it runs.
+- **Chat tools return real cell values** — the ones its own queries produce. Each result is capped
+  in rows, in cells and in the share of the sheet it may cover, but the cap is per step: a model that
+  asks many times can read more than any one answer holds. If that matters, turn the chat off.
 - **Improve sends structure**, plus the text label beside an existing formula, which it uses to
   avoid duplicating totals it already added.
 
