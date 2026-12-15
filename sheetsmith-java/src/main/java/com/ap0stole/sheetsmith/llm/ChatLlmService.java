@@ -43,7 +43,8 @@ public class ChatLlmService {
             - Run one tool per reply. After each result decide whether to run another or answer.
             - To ANSWER A QUESTION use query tools. Never guess a number: every figure in your answer
               must come from a tool result you actually received.
-            - To CHANGE THE SHEET use action tools, then finish with a short answer saying what changed.
+            - To CHANGE THE SHEET use action tools, then finish with a short answer saying what
+              will change. Nothing is applied by you: the person reviews the steps first.
             - EVAL_FORMULA is usually the shortest path for anything Excel can compute
               (SUMIF, COUNTIF, VLOOKUP, MAX, INDEX/MATCH...).
             - If a tool returns an error, read it, fix the arguments and try again. If it keeps failing,

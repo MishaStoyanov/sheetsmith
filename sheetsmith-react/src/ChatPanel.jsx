@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, Fragment } from 'react';
 import { CHAT_WIDTH } from './chatPanelLayout.js';
 import PromptRecall from './components/PromptRecall.jsx';
 import { getFrequentPrompts } from './api.js';
@@ -30,6 +30,7 @@ export default function ChatPanel({
   hasFile,
   onMutated,
   onBeforeSend,
+  onPlan,
 }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -102,7 +103,7 @@ export default function ChatPanel({
         if (!(e instanceof StreamUnavailable)) throw e;
         res = await sendChatMessage(sessionId, text);
       }
-      if (res?.message) setMessages(prev => [...prev, res.message]);
+      if (res?.message) setMessages(prev => [...prev, { ...res.message, plan: res.plan }]);
       if (res?.mutated) await onMutated?.();
     } catch (e) {
       setTurnError(e.message);
@@ -170,12 +171,22 @@ export default function ChatPanel({
           {messages.map(msg =>
             msg.role === 'user'
               ? <UserBubble key={msg.id} text={msg.content} />
-              : <AssistantMessage
-                  key={msg.id}
-                  msg={msg}
-                  onUndo={() => handleUndo(msg)}
-                  reverting={reverting === msg.id}
-                />
+              : <Fragment key={msg.id}>
+                  <AssistantMessage
+                    msg={msg}
+                    onUndo={() => handleUndo(msg)}
+                    reverting={reverting === msg.id}
+                  />
+                  {msg.plan && (
+                    <button
+                      type="button"
+                      onClick={() => onPlan?.(msg.plan)}
+                      style={{ alignSelf: 'flex-start', flexShrink: 0, height: 30, padding: '0 12px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Review in Improve ({msg.plan.steps.length})
+                    </button>
+                  )}
+                </Fragment>
           )}
 
           {sending && <LiveTurn steps={liveSteps} />}
@@ -234,7 +245,7 @@ function PanelHeader({ onCollapse }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>Assistant</span>
         <span style={{ fontFamily: mono, fontSize: 10.5, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-          applies as it goes
+          proposes, you apply
         </span>
         <button
           onClick={onCollapse}
@@ -272,7 +283,7 @@ function EmptyState() {
       <div style={{ fontSize: 24, marginBottom: 10, color: 'var(--text-faint)' }}>▦</div>
       <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-dim)' }}>Chat unlocks after upload</div>
       <div style={{ fontSize: 11.5, lineHeight: 1.6, marginTop: 6 }}>
-        Drop an .xlsx into the page and the assistant can read, calculate and edit it —
+        Drop an .xlsx into the page and the assistant can read it, calculate and propose changes —
         at any point in the improve flow.
       </div>
     </div>
@@ -284,8 +295,8 @@ function ReadyHint() {
   return (
     <div style={{ color: 'var(--text-faint)' }}>
       <div style={{ fontSize: 11.5, lineHeight: 1.6, marginBottom: 8 }}>
-        Ask a question or ask for a change — edits are applied straight away, and every
-        answer shows the steps behind it.
+        Ask a question or ask for a change — a change comes back as steps to review in
+        Improve, and every answer shows the steps behind it.
       </div>
       {examples.map(e => (
         <div key={e} style={{ fontFamily: mono, fontSize: 11, color: 'var(--text-faint)', padding: '4px 0' }}>· {e}</div>

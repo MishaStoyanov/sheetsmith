@@ -185,12 +185,12 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     }
   };
 
-  // A recipe comes back as a ready plan, so it goes straight to review.
+  // A recipe or a chat turn comes back as a ready plan, so it goes straight to review.
   const handleRecipe = async ({ planToken: token, steps }, name) => {
     if (!(await flushEdits()).ok) return;
     setPlanToken(token);
     setPlanSteps(steps.map(s => ({ ...s, status: 'applied' })));
-    setPrompt(`Recipe: ${name}`);
+    setPrompt(name ? `Recipe: ${name}` : 'Proposed in chat');
     setError(null);
     setStage('planning');
   };
@@ -776,6 +776,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
         sessionError={chatError}
         hasFile={!!file}
         onMutated={handleChatMutation}
+        onPlan={plan => handleRecipe(plan, null)}
         onBeforeSend={async () => (await flushEdits()).ok}
       />}
     </>

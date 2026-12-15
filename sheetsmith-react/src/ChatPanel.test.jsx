@@ -10,7 +10,7 @@ vi.mock('./chatApi', () => ({
 }));
 
 import ChatPanel from './ChatPanel.jsx';
-import { getChatMessages } from './chatApi';
+import { getChatMessages, streamChatMessage } from './chatApi';
 
 /**
  * The product's claim is that every answer is auditable: the reply carries the chain of steps that
@@ -72,5 +72,23 @@ describe('ChatPanel', () => {
     // No session yet, so there is nothing to load and nothing to ask about.
     expect(getChatMessages).not.toHaveBeenCalled();
     expect(screen.getAllByText(/upload|sheet|file/i).length).toBeGreaterThan(0);
+  });
+
+  it('offers a proposed change for review instead of saying it was made', async () => {
+    const plan = { planToken: 't', steps: [{ index: 0, type: 'FREEZE_PANES', properties: {} }] };
+    streamChatMessage.mockResolvedValue({
+      message: { id: 9, role: 'assistant', content: 'This will freeze the top row.', steps: [] },
+      mutated: false,
+      plan,
+    });
+    const onPlan = vi.fn();
+    render(<ChatPanel open sessionId="s1" hasFile onOpenChange={() => {}} onPlan={onPlan} />);
+
+    const box = screen.getByPlaceholderText(/Ask about the sheet/);
+    fireEvent.change(box, { target: { value: 'freeze the header' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Review in Improve (1)' }));
+
+    expect(onPlan).toHaveBeenCalledWith(plan);
   });
 });

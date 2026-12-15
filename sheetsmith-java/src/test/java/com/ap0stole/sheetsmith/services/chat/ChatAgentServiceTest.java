@@ -81,7 +81,11 @@ class ChatAgentServiceTest {
         when(toolRegistry.toolCatalogPrompt(anyBoolean())).thenReturn("TOOLS");
         when(chatLlmService.renderResult(any())).thenReturn("{\"value\":1240}");
 
-        agent = new ChatAgentService(sessionService, toolRegistry, chatLlmService, chatConfig,
+        com.ap0stole.sheetsmith.services.JobService jobService = mock(com.ap0stole.sheetsmith.services.JobService.class);
+        when(jobService.planFromSteps(any(), anyString(), any())).thenAnswer(call ->
+                new com.ap0stole.sheetsmith.domain.dto.PlanResponseDto("plan-1", call.getArgument(2)));
+
+        agent = new ChatAgentService(sessionService, jobService, toolRegistry, chatLlmService, chatConfig,
                 errorScanner, new ObjectMapper(), new SessionLockRegistry(), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 mock(com.ap0stole.sheetsmith.services.BudgetService.class),
                 java.time.Clock.systemDefaultZone());
@@ -111,8 +115,8 @@ class ChatAgentServiceTest {
     }
 
     @Test
-    @DisplayName("a successful action is committed as a new revision")
-    void commitsRevisionAfterMutation() throws Exception {
+    @DisplayName("a successful action becomes a proposed plan and changes nothing")
+    void proposesAPlanInsteadOfEditing() throws Exception {
         ChatCall sort = call(AgentDecision.toolCall("SORT_DATA", Map.of("range", "A2:B4", "columnIndex", 1)));
         when(toolRegistry.isMutating("SORT_DATA")).thenReturn(true);
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
@@ -122,15 +126,15 @@ class ChatAgentServiceTest {
         when(toolRegistry.invoke(any(), eq("SORT_DATA"), any()))
                 .thenReturn(ToolInvocation.ok("SORT_DATA", true,
                         "Sorted A2:B4 by column B, highest first", "applied", "applied"));
-        when(sessionService.commitRevision(eq(session), any())).thenReturn(1);
 
         ChatTurnDto turn = agent.send(SESSION_ID, "sort by revenue");
 
-        assertThat(turn.mutated()).isTrue();
-        assertThat(turn.revision()).isEqualTo(1);
-        assertThat(turn.message().revisionAfter()).isEqualTo(1);
-        assertThat(turn.message().steps()).hasSize(1);
-        verify(sessionService).commitRevision(eq(session), any());
+        assertThat(turn.mutated()).isFalse();
+        assertThat(turn.message().revisionAfter()).isNull();
+        assertThat(turn.plan().planToken()).isEqualTo("plan-1");
+        assertThat(turn.plan().steps()).hasSize(1);
+        assertThat(turn.message().content()).startsWith(ChatAgentService.NOT_APPLIED);
+        verify(sessionService, never()).commitRevision(any(), any());
     }
 
     @Test
@@ -177,7 +181,6 @@ class ChatAgentServiceTest {
                 .thenReturn(call(AgentDecision.answer("Cleared.")));
         when(toolRegistry.invoke(any(), eq("CLEAR_CELLS"), any()))
                 .thenReturn(ToolInvocation.ok("CLEAR_CELLS", true, "Cleared B12", "applied", "applied"));
-        when(sessionService.commitRevision(eq(session), any())).thenReturn(1);
 
         ChatTurnDto turn = agent.send(SESSION_ID, "clear B12 and B13");
 
@@ -197,11 +200,10 @@ class ChatAgentServiceTest {
         when(toolRegistry.invoke(any(), eq("SORT_DATA"), any()))
                 .thenReturn(ToolInvocation.ok("SORT_DATA", true,
                         "Sorted A2:B4 by column B, highest first", "applied", "applied"));
-        when(sessionService.commitRevision(eq(session), any())).thenReturn(1);
 
         ChatTurnDto turn = agent.send(SESSION_ID, "sort by revenue");
 
-        assertThat(turn.mutated()).isTrue();
+        assertThat(turn.plan()).isNotNull();
         assertThat(turn.message().steps()).hasSize(1);
         // Two calls rather than the three the escalating path needs for the same work.
         verify(chatLlmService, times(2)).decide(any(), any(), any(), any(), any(), eq(false));
@@ -223,7 +225,6 @@ class ChatAgentServiceTest {
         when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any()))
                 .thenReturn(ToolInvocation.ok("ADD_FORMULA", true,
                         "Wrote =A2/B2 into C2:C4", "applied", "applied"));
-        when(sessionService.commitRevision(eq(session), any())).thenReturn(1);
         when(errorScanner.scan(any())).thenReturn(List.of(), List.of(DIV_ZERO), List.of());
 
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
@@ -309,8 +310,8 @@ class ChatAgentServiceTest {
 
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
-        assertThat(turn.mutated()).isTrue();
-        assertThat(turn.message().content()).isEqualTo("Added the margin column.");
+        assertThat(turn.plan()).isNotNull();
+        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "Added the margin column.");
         assertThat(turn.message().steps()).hasSize(3);
         assertThat(turn.message().steps().get(1)).satisfies(step -> {
             assertThat(step.tool()).isEqualTo("SELF_CHECK");
@@ -329,7 +330,7 @@ class ChatAgentServiceTest {
 
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
-        assertThat(turn.message().content()).isEqualTo("Added the margin column.");
+        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "Added the margin column.");
         assertThat(turn.message().steps()).hasSize(1);
         verify(errorScanner, times(2)).scan(any());   // the baseline and the check, never a third
         verify(toolRegistry, times(1)).invoke(any(), eq("ADD_FORMULA"), any());   // no repair pass
@@ -344,7 +345,7 @@ class ChatAgentServiceTest {
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
         assertThat(turn.message().content())
-                .startsWith("Added the margin column.")
+                .startsWith(ChatAgentService.NOT_APPLIED + "Added the margin column.")
                 .contains("Sales!C4 #DIV/0!")
                 .contains("could not repair");
         assertThat(turn.message().steps().get(1)).satisfies(step -> {
@@ -492,7 +493,6 @@ class ChatAgentServiceTest {
         when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any()))
                 .thenReturn(ToolInvocation.ok("ADD_FORMULA", true,
                         "Wrote =A2/B2 into C2:C4", "applied", "applied"));
-        when(sessionService.commitRevision(eq(session), any())).thenReturn(1);
     }
 
     private void writeWorkbook(Path path) throws Exception {

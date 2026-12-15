@@ -102,7 +102,7 @@ class ChatStreamControllerTest {
                                 new ChatStepDto(1, "AGGREGATE", "Summed column B", "1240",
                                         "{\"range\":\"B2:B4\"}", true, null, false)),
                         null, LocalDateTime.of(2026, 8, 13, 9, 30)),
-                false, 0);
+                false, 0, null);
     }
 
     @Test
