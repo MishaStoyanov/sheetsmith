@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Button from './components/Button.jsx';
 import Checkbox from './components/Checkbox.jsx';
+import Fold from './components/Fold.jsx';
 
 const key = (sheet, column) => JSON.stringify([sheet, column]);
 
@@ -25,21 +26,10 @@ export default function HideFromAi({ access, onHide, style }) {
   const shown = open || lost.length > 0;
 
   return (
-    <section aria-label="Hide from AI" style={{ fontSize: 13, ...style }}>
-      <button
-        type="button"
-        aria-expanded={shown}
-        onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 0, border: 'none', background: 'transparent', color: count ? 'var(--accent-text)' : 'var(--text-dim)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}
-      >
-        <span aria-hidden="true" style={{ fontSize: 11, width: 10, color: 'var(--text-dim)' }}>{shown ? '▾' : '▸'}</span>
-        Hide from AI{count > 0 && ` · ${count}`}
-      </button>
-      {shown && (
-        // Keyed by what is saved, so the boxes start again from it whenever it changes.
-        <Choice key={JSON.stringify(access)} access={access} lost={lost} onHide={onHide} onDone={() => setOpen(false)} />
-      )}
-    </section>
+    <Fold label="Hide from AI" note={count > 0 && String(count)} open={shown} onToggle={() => setOpen(o => !o)} style={style}>
+      {/* Keyed by what is saved, so the boxes start again from it whenever it changes. */}
+      <Choice key={JSON.stringify(access)} access={access} lost={lost} onHide={onHide} onDone={() => setOpen(false)} />
+    </Fold>
   );
 }
 

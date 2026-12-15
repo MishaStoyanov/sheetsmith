@@ -375,6 +375,11 @@ class SecurityMatrixTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/chat/sessions/" + sessionId + "/messages/1/plan").header("Authorization", asPeer))
                 .andExpect(status().isForbidden());
+        mvc.perform(get("/api/chat/sessions/" + sessionId + "/formulas").header("Authorization", asPeer))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/chat/sessions/" + sessionId + "/formulas/explain").header("Authorization", asPeer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sheet\":\"S\",\"cell\":\"A1\"}"))
+                .andExpect(status().isForbidden());
         // Comparing reads both documents, so seeing one of them is not enough.
         String own = openSession(asPeer);
         mvc.perform(get("/api/reconcile/suggest?left=" + own + "&right=" + sessionId).header("Authorization", asPeer))

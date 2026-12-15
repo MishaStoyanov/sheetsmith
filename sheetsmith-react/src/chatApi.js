@@ -201,3 +201,21 @@ export async function hideFromAi(sessionId, hidden) {
   if (!res.ok) throw new Error(await readErrorMessage(res, `Could not save: ${res.status}`));
   return res.json();
 }
+
+// → { formulas: [{sheet, range, formula, cells, reads, usedBy}], total, findings: [{sheet, range, problem, instruction}] }
+export async function getFormulas(sessionId) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/formulas`);
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not check the formulas: ${res.status}`));
+  return res.json();
+}
+
+// The model sees the formula and the column titles, no values.
+export async function explainFormula(sessionId, sheet, cell) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/formulas/explain`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sheet, cell }),
+  });
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not explain it: ${res.status}`));
+  return (await res.json()).explanation;
+}

@@ -85,6 +85,9 @@ what would change and writes nothing until you say so.
 - **Recipes.** Save an approved plan and apply it to the next file of the same kind. Columns are found
   by their titles and ranges stretch to the new number of rows. No model is called; a step that cannot
   be moved for certain is refused with the reason.
+- **Formula check.** Errors, lost references, rates typed into formulas, the one cell unlike the rest of
+  its column, totals that stop before the data does; and for each formula, what it reads and what reads
+  it. Rules again. "Explain" asks the model about one formula, giving it the column titles and no values.
 - **Compare two files.** A statement against the books, orders against payments: what matched, what is
   missing, where the sums differ. Part payments are added up first, the columns to match by are
   suggested from the values they share, and the result downloads as a workbook. No model is involved.
