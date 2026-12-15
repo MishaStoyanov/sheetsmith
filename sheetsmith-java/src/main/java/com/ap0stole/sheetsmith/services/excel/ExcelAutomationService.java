@@ -73,7 +73,9 @@ public class ExcelAutomationService {
             return ActionResult.success(job, type, order, withDetail(description, detail));
         } catch (Exception e) {
             log.warn("Action {} failed (order={}): {}", type, order, e.getMessage());
-            return ActionResult.failure(job, type, order, e.getMessage(), description);
+            // The past tense would say the step happened.
+            return ActionResult.failure(job, type, order, e.getMessage(),
+                    actionRegistry.describe(type, action.getProperties(), StepTense.IMPERATIVE));
         }
     }
 

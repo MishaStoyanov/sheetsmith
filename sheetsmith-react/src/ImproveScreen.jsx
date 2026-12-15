@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import HealthPanel from './HealthPanel';
 import ChangesList from './ChangesList';
+import RunFailures, { failureText } from './RunFailures';
 import RecipesPanel from './RecipesPanel';
 import SaveRecipe from './SaveRecipe';
 import Button from './components/Button.jsx';
@@ -33,6 +34,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
   // processing stage
   const [jobId, setJobId] = useState(null);
   const [jobStatus, setJobStatus] = useState(null);
+  const [runActions, setRunActions] = useState([]);
 
   // preview stage — resultBuffer is only ever the bytes "Export .xlsx" writes out
   const [parsedSheet, setParsedSheet] = useState(null);
@@ -122,6 +124,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     setChatError(null);
     setRevision(null);
     setRunRevision(null);
+    setRunActions([]);
     setRunUndone(false);
     setUndoError(null);
     setParsedSheet(null);
@@ -269,12 +272,14 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
           // A chart it created comes back with the session, same as one that was there all along.
           const committed = await refreshFromSession();
           setRunRevision(committed ?? null);
+          setRunActions(job.appliedActions ?? []);
           setRunUndone(false);
           setUndoError(null);
           setStage('preview');
         } else if (job.status === 'FAILED') {
           clearInterval(pollRef.current);
-          setError(job.errorMessage || 'The AI could not process this file. Try rephrasing the instruction.');
+          setError(job.errorMessage || failureText(job.appliedActions).join('; ')
+            || 'The AI could not process this file. Try rephrasing the instruction.');
           setStage('error');
         }
       } catch (e) {
@@ -722,6 +727,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 </button>
               </div>
             </div>
+            {!runUndone && <RunFailures actions={runActions} />}
             {!runUndone && runRevision != null && (
               <ChangesList sessionId={chatSessionId} from={runRevision - 1} to={runRevision} />
             )}
