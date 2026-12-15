@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services.excel.query;
 
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
@@ -25,6 +26,20 @@ public interface QueryTool {
     String promptSpec();
 
     QueryResult execute(XSSFWorkbook workbook, Map<String, Object> properties) throws IOException;
+
+    /**
+     * Whether the tool may run when the person allows less than everything. No by default, so a new
+     * tool has to say what it gives away before it can be used on a restricted document.
+     */
+    default boolean allowedIn(DataMode mode) {
+        return mode == DataMode.FULL;
+    }
+
+    /** The same, told how much it may return. A tool allowed in a narrower mode overrides this. */
+    default QueryResult execute(XSSFWorkbook workbook, Map<String, Object> properties, DataMode mode)
+            throws IOException {
+        return execute(workbook, properties);
+    }
 
     /** The past-tense reading — what the chat's "how I got there" chain shows. */
     default String describe(Map<String, Object> properties) {

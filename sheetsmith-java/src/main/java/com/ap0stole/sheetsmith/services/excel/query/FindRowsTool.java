@@ -110,7 +110,7 @@ public class FindRowsTool implements QueryTool {
             Comparator<Object> byValue = FindRowsTool::compareValues;
             Comparator<Object> directed = cfg.isAscending() ? byValue : byValue.reversed();
             matched.sort(Comparator.comparing(
-                    (Integer r) -> QuerySupport.cellValue(sheet, r, sortCol, evaluator),
+                    (Integer r) -> QuerySupport.visible(QuerySupport.cellValue(sheet, r, sortCol, evaluator), sortCol),
                     Comparator.nullsLast(directed)));
         }
 
@@ -202,7 +202,8 @@ public class FindRowsTool implements QueryTool {
 
     private boolean matches(XSSFSheet sheet, int rowIdx, List<FilterCriterion> filters, FormulaEvaluator evaluator) {
         for (FilterCriterion filter : filters) {
-            Object actual = QuerySupport.cellValue(sheet, rowIdx, filter.getColumnIndex(), evaluator);
+            Object actual = QuerySupport.visible(
+                    QuerySupport.cellValue(sheet, rowIdx, filter.getColumnIndex(), evaluator), filter.getColumnIndex());
             if (!matches(actual, filter.getOperator(), filter.getValue())) {
                 return false;
             }

@@ -25,6 +25,8 @@ export default function App() {
   const setThemeAndSave = (t) => { setTheme(t); localStorage.setItem('ss-theme', t); };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Bumped when the settings close, so the open document re-reads what they decide.
+  const [settingsVersion, setSettingsVersion] = useState(0);
   const [providerMode, setProviderMode] = useState('LOCAL');
   const [route, go] = useHashRoute('improve');
   const [spend, setSpend] = useState(null);
@@ -97,6 +99,7 @@ export default function App() {
 
   const handleCloseSettings = () => {
     setSettingsOpen(false);
+    setSettingsVersion(v => v + 1);
     getSettings().then(s => setProviderMode(s.providerMode)).catch(() => {});
   };
 
@@ -130,6 +133,8 @@ export default function App() {
   // work, who may point the instance at a provider with a key, and who may say what a token costs.
   const mayDelete = !capabilities.authEnabled || user?.role === 'SUPERADMIN';
   const mayConfigure = mayDelete;
+  // How much data the AI gets is an administrator's to set too, so they see that part alone.
+  const maySetAccess = mayConfigure || manages;
 
   const tabs = [
     { route: 'improve', label: 'Improve', icon: <SheetIcon /> },
@@ -145,7 +150,7 @@ export default function App() {
   ];
 
   const screens = {
-    improve: <ImproveScreen theme={theme} capabilities={capabilities} providerMode={providerMode}
+    improve: <ImproveScreen theme={theme} settingsVersion={settingsVersion} capabilities={capabilities} providerMode={providerMode}
       onOpenSettings={mayConfigure ? () => setSettingsOpen(true) : null} />,
     history: <HistoryScreen authEnabled={capabilities.authEnabled} mayDelete={mayDelete} />,
     analytics: <AnalyticsScreen theme={theme} user={user} />,
@@ -170,7 +175,8 @@ export default function App() {
         user={user}
         route={route}
         onNavigate={go}
-        onOpenSettings={mayConfigure ? () => setSettingsOpen(true) : null}
+        mayConfigure={mayConfigure}
+        onOpenSettings={maySetAccess ? () => setSettingsOpen(true) : null}
         onSignOut={handleSignOut}
         tabs={tabs}
       >
@@ -180,7 +186,7 @@ export default function App() {
       {/* The whole panel is the superadmin's now, storage tab included: it holds the provider keys
           and the folder the files live in. The screen only stops offering it — the refusal is the
           chain and the service guards, and it holds for a request that never opened this panel. */}
-      <SettingsPanel open={settingsOpen} onClose={handleCloseSettings} maySetStorage={mayConfigure} />
+      <SettingsPanel open={settingsOpen} onClose={handleCloseSettings} maySetStorage={mayConfigure} accessOnly={!mayConfigure} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 package com.ap0stole.sheetsmith.services;
 
 import com.ap0stole.sheetsmith.domain.dto.ExcelSchemaDto;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -36,7 +37,7 @@ public class SessionSchemaCache {
                 }
             });
 
-    private record Key(String sessionId, int revision) {}
+    private record Key(String sessionId, int revision, AccessPolicy policy) {}
 
     /**
      * The schema of one revision, extracted at most once. Extraction runs outside the map's lock:
@@ -44,11 +45,17 @@ public class SessionSchemaCache {
      * session behind one big workbook.
      */
     public ExcelSchemaDto get(String sessionId, int revision, String path) {
-        Key key = new Key(sessionId, revision);
+        return get(sessionId, revision, path, AccessPolicy.OPEN);
+    }
+
+    /** The same revision as the model may be told about it. */
+    public ExcelSchemaDto get(String sessionId, int revision, String path, AccessPolicy policy) {
+        Key key = new Key(sessionId, revision, policy);
         ExcelSchemaDto cached = entries.get(key);
         if (cached != null) return cached;
 
-        ExcelSchemaDto schema = schemaExtractorService.extract(path);
+        ExcelSchemaDto schema = policy.isOpen()
+                ? schemaExtractorService.extract(path) : schemaExtractorService.extract(path, policy);
         entries.put(key, schema);
         log.debug("Cached schema for session {} revision {}", sessionId, revision);
         return schema;

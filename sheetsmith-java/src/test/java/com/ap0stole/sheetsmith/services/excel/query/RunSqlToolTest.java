@@ -72,8 +72,8 @@ class RunSqlToolTest {
         ChatConfig config = new ChatConfig();
         RunSqlTool tool = new RunSqlTool(config);
         var column = new SheetTables.Column("a", "A", SheetTables.Type.BIGINT, 0, 0, List.of());
-        var small = new SheetTables.Table("s", List.of(column), List.of(), java.util.Collections.nCopies(100, new Object[1]));
-        var large = new SheetTables.Table("l", List.of(column), List.of(), java.util.Collections.nCopies(100_000, new Object[1]));
+        var small = new SheetTables.Table("s", List.of(column), List.of(), java.util.Collections.nCopies(100, new Object[1]), List.of());
+        var large = new SheetTables.Table("l", List.of(column), List.of(), java.util.Collections.nCopies(100_000, new Object[1]), List.of());
 
         assertThat(tool.cellBudget(List.of(small))).isEqualTo(50);
         assertThat(tool.cellBudget(List.of(large))).isEqualTo(config.getMaxCells());

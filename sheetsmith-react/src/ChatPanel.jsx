@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
+import HideFromAi from './HideFromAi.jsx';
+import Tooltip from './components/Tooltip.jsx';
+import { DATA_MODES } from './dataModes.js';
 import { CHAT_WIDTH } from './chatPanelLayout.js';
 import PromptRecall from './components/PromptRecall.jsx';
 import { getFrequentPrompts } from './api.js';
@@ -31,6 +34,8 @@ export default function ChatPanel({
   onMutated,
   onBeforeSend,
   onPlan,
+  access = null,
+  onHide,
 }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -150,7 +155,7 @@ export default function ChatPanel({
           boxShadow: '-14px 0 36px var(--shadow)',
         }}
       >
-        <PanelHeader onCollapse={() => onOpenChange(false)} />
+        <PanelHeader onCollapse={() => onOpenChange(false)} access={access} onHide={onHide} />
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 14px 6px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!hasFile && <EmptyState />}
@@ -239,7 +244,9 @@ function CollapsedTab({ onOpen }) {
   );
 }
 
-function PanelHeader({ onCollapse }) {
+function PanelHeader({ onCollapse, access, onHide }) {
+  // Only a limit is worth a label: it explains why a question is turned down.
+  const limit = access && access.mode !== 'FULL' ? DATA_MODES.find(m => m.id === access.mode) : null;
   return (
     <div style={{ padding: '13px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -247,6 +254,13 @@ function PanelHeader({ onCollapse }) {
         <span style={{ fontFamily: mono, fontSize: 10.5, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
           proposes, you apply
         </span>
+        {limit && (
+          <Tooltip text={`The AI gets: ${limit.hint.toLowerCase()}`}>
+            <span tabIndex={0} style={{ padding: '1px 8px', borderRadius: 10, background: 'var(--warn-bg)', color: 'var(--warn)', fontSize: 11, fontWeight: 600 }}>
+              {limit.label} only
+            </span>
+          </Tooltip>
+        )}
         <button
           onClick={onCollapse}
           title="Collapse"
@@ -259,6 +273,7 @@ function PanelHeader({ onCollapse }) {
         <span style={{ color: 'var(--accent)', flexShrink: 0 }}>⟡</span>
         <span>{PRIVACY_LINE}</span>
       </div>
+      <HideFromAi access={access} onHide={onHide} style={{ marginTop: 9 }} />
     </div>
   );
 }

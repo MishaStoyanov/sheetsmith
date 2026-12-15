@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services.chat;
 
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
 import com.ap0stole.sheetsmith.llm.ActionCatalogPrompt;
 import com.ap0stole.sheetsmith.services.excel.ActionHandler;
 import com.ap0stole.sheetsmith.services.excel.ActionRegistry;
@@ -39,7 +40,7 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("a query is routed read-only and narrated by the tool itself")
     void routesQueries() {
-        ToolInvocation invocation = registry.invoke(workbook, "stub_query", Map.of("range", "A1:B2"));
+        ToolInvocation invocation = registry.invoke(workbook, "stub_query", Map.of("range", "A1:B2"), DataMode.FULL);
 
         assertThat(invocation.success()).isTrue();
         assertThat(invocation.mutating()).isFalse();
@@ -50,7 +51,7 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("an action is routed as mutating")
     void routesActions() {
-        ToolInvocation invocation = registry.invoke(workbook, "STUB_ACTION", Map.of());
+        ToolInvocation invocation = registry.invoke(workbook, "STUB_ACTION", Map.of(), DataMode.FULL);
 
         assertThat(invocation.mutating()).isTrue();
         assertThat(invocation.success()).isTrue();
@@ -61,7 +62,7 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("a hallucinated tool name comes back as a correctable error, not an exception")
     void reportsUnknownTools() {
-        ToolInvocation invocation = registry.invoke(workbook, "MAKE_COFFEE", Map.of());
+        ToolInvocation invocation = registry.invoke(workbook, "MAKE_COFFEE", Map.of(), DataMode.FULL);
 
         assertThat(invocation.success()).isFalse();
         assertThat(invocation.error()).contains("Unknown tool 'MAKE_COFFEE'").contains("STUB_ACTION");
@@ -71,7 +72,7 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("a tool that throws fails the step, not the turn")
     void containsToolFailures() {
-        ToolInvocation invocation = registry.invoke(workbook, "EXPLODING_ACTION", Map.of());
+        ToolInvocation invocation = registry.invoke(workbook, "EXPLODING_ACTION", Map.of(), DataMode.FULL);
 
         assertThat(invocation.success()).isFalse();
         assertThat(invocation.error()).isEqualTo("range is not a range");
@@ -81,7 +82,7 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("the prompt catalog carries both families, queries numbered after the actions")
     void buildsPromptCatalog() {
-        String catalog = registry.toolCatalogPrompt(true);
+        String catalog = registry.toolCatalogPrompt(true, DataMode.FULL);
 
         assertThat(catalog)
                 .contains("ACTION TOOLS").contains("FORMAT_CELLS")
@@ -91,8 +92,8 @@ class ChatToolRegistryTest {
     @Test
     @DisplayName("the compact catalog still names every action but drops the editing rules")
     void compactCatalogIsSubstantiallySmaller() {
-        String full = registry.toolCatalogPrompt(true);
-        String compact = registry.toolCatalogPrompt(false);
+        String full = registry.toolCatalogPrompt(true, DataMode.FULL);
+        String compact = registry.toolCatalogPrompt(false, DataMode.FULL);
 
         // Every action must still be pickable, and the query specs are untouched.
         assertThat(compact)

@@ -30,6 +30,7 @@ export default function AppShell({
   route,
   onNavigate,
   onOpenSettings,
+  mayConfigure = false,
   onSignOut,
   tabs,
   children,
@@ -139,7 +140,7 @@ export default function AppShell({
           "this instance still has its default password" is not a sentence to hand an anonymous
           caller. */}
       <div style={{ flexShrink: 0 }}>
-        <DefaultPasswordNotice user={user} onOpenSettings={onOpenSettings} />
+        <DefaultPasswordNotice user={user} onOpenSettings={mayConfigure ? onOpenSettings : null} />
         <BudgetDecisionNotice decision={spend?.decision} onDismiss={onDismissBudgetDecision} />
       </div>
 

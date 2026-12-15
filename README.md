@@ -105,11 +105,17 @@ Two things to be precise about, because a privacy claim is worth only its except
 
 - **Chat tools return real cell values** — the ones its own queries produce. Each result is capped
   in rows, in cells and in the share of the sheet it may cover, but the cap is per step: a model that
-  asks many times can read more than any one answer holds. If that matters, turn the chat off.
+  asks many times can read more than any one answer holds. If that matters, limit what the AI may read (below)
+  or turn the chat off.
 - **Improve sends structure**, plus the text label beside an existing formula, which it uses to
   avoid duplicating totals it already added.
 
-Both go away with one setting. `SHEETSMITH_CHAT_ENABLED=false` makes an improve-only instance where the
+**An administrator** chooses in the settings what the AI may read: values, totals only, or structure
+only. On top of that, anyone can hide columns or whole sheets of their own document. The
+[backend README](sheetsmith-java/README.md#what-the-ai-may-read) says what this guarantees and what it
+does not.
+
+For the whole instance, both go away with one setting. `SHEETSMITH_CHAT_ENABLED=false` makes an improve-only instance where the
 only thing that can reach the model is the sheet's structure — names, headers, column types, ranges,
 formula text —
 and the parts that could send anything else are absent from the running application rather than

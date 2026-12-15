@@ -3,6 +3,7 @@ package com.ap0stole.sheetsmith.services.excel.query;
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.services.excel.SheetResolver;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import com.ap0stole.sheetsmith.services.excel.query.model.EvalFormulaConfig;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -10,6 +11,7 @@ import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
@@ -27,6 +29,9 @@ public class EvalFormulaTool implements QueryTool {
 
     /** Far enough below the data that no styling, merge or table region can reach it. */
     private static final int SCRATCH_ROW_GAP = 5;
+
+    private static final String HIDDEN = "This formula reads a column that is hidden from the AI, or could"
+            + " not be checked for one. If it is hidden, say so; do not estimate it.";
 
     private final ObjectMapper mapper = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -60,6 +65,11 @@ public class EvalFormulaTool implements QueryTool {
         XSSFSheet sheet = SheetResolver.resolve(workbook, cfg.getSheetName(), cfg.getSheetIndex());
         String formula = cfg.getFormula().trim().replaceAll("^=+", "");
 
+        if (workbook instanceof ModelCopy copy
+                && copy.hiddenCells().readBy(formula, workbook.getSheetIndex(sheet))) {
+            throw new IllegalArgumentException(HIDDEN);
+        }
+
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         int scratchRowIdx = scratchRowIndex(sheet);
         Row scratchRow = sheet.createRow(scratchRowIdx);
@@ -70,6 +80,10 @@ public class EvalFormulaTool implements QueryTool {
             scratch.setCellFormula(formula);
             CellValue evaluated = evaluator.evaluate(scratch);
 
+            if (evaluated != null && evaluated.getCellType() == CellType.ERROR
+                    && ModelCopy.isWithheld(workbook, evaluated.getErrorValue())) {
+                throw new IllegalArgumentException(HIDDEN);
+            }
             data.put("formula", formula);
             data.put("value", value(evaluated));
             data.put("type", type(evaluated));

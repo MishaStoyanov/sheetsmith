@@ -9,10 +9,12 @@ vi.mock('./settingsApi.js', () => ({
   getOllamaModels: vi.fn(),
   getStorageSettings: vi.fn(),
   updateStorageSettings: vi.fn(),
+  getDataMode: vi.fn(),
+  updateDataMode: vi.fn(),
 }));
 
 import SettingsPanel from './SettingsPanel.jsx';
-import { getCloudModels, getSettings, getStorageSettings, updateSettings, updateStorageSettings } from './settingsApi.js';
+import { getCloudModels, getDataMode, updateDataMode, getSettings, getStorageSettings, updateSettings, updateStorageSettings } from './settingsApi.js';
 
 /**
  * The storage tab: what it shows about the disk, and what it sends when somebody sets a cap.
@@ -48,6 +50,8 @@ beforeEach(() => {
   localStorage.clear();
   getSettings.mockResolvedValue(llm);
   getStorageSettings.mockResolvedValue(storage);
+  getDataMode.mockResolvedValue({ mode: 'FULL' });
+  updateDataMode.mockImplementation(async (mode) => ({ mode }));
   updateStorageSettings.mockImplementation(async (update) => ({ ...storage, ...update }));
   updateSettings.mockImplementation(async (dto) => dto);
 });
@@ -57,6 +61,25 @@ const openStorage = async () => {
   await screen.findByRole('button', { name: 'Storage' });
   await userEvent.click(screen.getByRole('button', { name: 'Storage' }));
 };
+
+describe('SettingsPanel AI access', () => {
+  it('gives an administrator that choice and nothing of the machine', async () => {
+    const onClose = vi.fn();
+    render(<SettingsPanel open accessOnly onClose={onClose} />);
+
+    const totals = await screen.findByRole('radio', { name: 'Totals' });
+    expect(totals).toHaveAccessibleDescription(/never a single cell/);
+    expect(screen.queryByRole('button', { name: 'Storage' })).toBeNull();
+    expect(getSettings).not.toHaveBeenCalled();
+    expect(getStorageSettings).not.toHaveBeenCalled();
+
+    await userEvent.click(totals);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateDataMode).toHaveBeenCalledWith('TOTALS');
+    expect(updateSettings).not.toHaveBeenCalled();
+  });
+});
 
 describe('SettingsPanel keys', () => {
   it('says a key is saved without showing it, and sends nothing when it is not touched', async () => {

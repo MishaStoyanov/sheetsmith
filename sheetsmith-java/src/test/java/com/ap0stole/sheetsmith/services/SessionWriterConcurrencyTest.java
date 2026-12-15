@@ -128,13 +128,13 @@ class SessionWriterConcurrencyTest {
 
         // Both writers dawdle inside their critical section, so an unsynchronised pair would overlap.
         ExcelAutomationService automationService = mock(ExcelAutomationService.class);
-        when(automationService.applyChanges(anyString(), anyString(), any(), any()))
+        when(automationService.applyChanges(anyString(), anyString(), any(), any(), any()))
                 .thenAnswer(call -> jobEdit(call.getArgument(0), call.getArgument(1), call.getArgument(3)));
 
         ChatToolRegistry toolRegistry = mock(ChatToolRegistry.class);
-        when(toolRegistry.toolCatalogPrompt(anyBoolean())).thenReturn("TOOLS");
+        when(toolRegistry.toolCatalogPrompt(anyBoolean(), any())).thenReturn("TOOLS");
         when(toolRegistry.isMutating(anyString())).thenReturn(true);
-        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any())).thenAnswer(call -> chatEdit(call.getArgument(0)));
+        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any(), any())).thenAnswer(call -> chatEdit(call.getArgument(0)));
 
         ChatLlmService chatLlmService = mock(ChatLlmService.class);
         ChatCall edit = new ChatCall(AgentDecision.toolCall("ADD_FORMULA", Map.of("range", "C1")), TokenUsage.NONE, LlmEngine.UNKNOWN);
@@ -151,14 +151,14 @@ class SessionWriterConcurrencyTest {
 
         sessionService = new DocumentSessionService(storageConfig, new com.ap0stole.sheetsmith.services.excel.query.HealthCheck(), sessionRepository, messageRepository,
                 mock(ChatStepRepository.class), new SessionSchemaCache(schemaExtractor), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
-                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
+                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)), mock(com.ap0stole.sheetsmith.services.DataModeService.class));
         agentService = new ChatAgentService(sessionService, mock(com.ap0stole.sheetsmith.services.JobService.class), toolRegistry, chatLlmService, new ChatConfig(),
                 errorScanner, new ObjectMapper(), sessionLocks, mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 mock(com.ap0stole.sheetsmith.services.BudgetService.class),
                 java.time.Clock.systemDefaultZone());
         jobService = new JobService(jobRepository, actionResultRepository, new FileStorageService(storageConfig, TestStorage.storage(storageConfig)),
                 schemaExtractor, planningService, automationService, actionRegistry,
-                mock(PathGuard.class), new Semaphore(1), sessionService, sessionLocks,
+                mock(PathGuard.class), new Semaphore(1), sessionService, mock(com.ap0stole.sheetsmith.services.DataModeService.class), sessionLocks,
                 new com.ap0stole.sheetsmith.auth.CurrentUser(),
                 mock(com.ap0stole.sheetsmith.repository.UserRepository.class), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 // No budget in these: they are about the session chain, and a spend ceiling that

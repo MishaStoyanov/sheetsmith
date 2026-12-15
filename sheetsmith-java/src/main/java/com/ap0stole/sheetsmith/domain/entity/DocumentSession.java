@@ -1,6 +1,8 @@
 package com.ap0stole.sheetsmith.domain.entity;
 
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -13,6 +15,7 @@ import lombok.Setter;
 
 import java.time.ZoneId;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -57,6 +60,14 @@ public class DocumentSession {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
+
+    /** What the person keeps from the model, whatever the instance allows. */
+    @Convert(converter = HiddenColumnsConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<AccessPolicy.HiddenColumn> hiddenColumns = List.of();
+
+    /** Answers given before this may repeat what has been hidden since, so they are not replayed. */
+    private LocalDateTime accessChangedAt;
 
     public static DocumentSession create(String originalFilename, String directory) {
         DocumentSession session = new DocumentSession();

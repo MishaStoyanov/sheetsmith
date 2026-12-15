@@ -1,5 +1,8 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.domain.dto.DataModeDto;
+import com.ap0stole.sheetsmith.services.DataModeService;
+import jakarta.validation.Valid;
 import com.ap0stole.sheetsmith.domain.dto.LlmSettingsDto;
 import com.ap0stole.sheetsmith.domain.dto.CloudModelsResponseDto;
 import com.ap0stole.sheetsmith.domain.dto.OllamaModelsResponseDto;
@@ -29,13 +32,13 @@ import org.springframework.web.bind.annotation.RestController;
  * What this instance is configured to do: which model it calls and with whose key, and where it
  * keeps the files it is given.
  * <p>
- * The rule is on the class because it is the same for every endpoint here and always will be: this
+ * The rule is on the class because it is the same for every endpoint here but one: this
  * is the machine's own configuration, not anybody's data. A folder is a path on the server, and a
  * key is a credential the instance spends money with.
  */
 @Validated
 @PreAuthorize("@authz.superadmin()")
-@Tag(name = "Settings", description = "The instance’s own configuration: which model it calls, with whose key, and where it keeps the files. Superadmin only.")
+@Tag(name = "Settings", description = "The instance’s own configuration: which model it calls, with whose key, and where it keeps the files. Superadmin only, except how much data the AI is given, which administrators set too.")
 @RestController
 @RequestMapping("/api/settings")
 @RequiredArgsConstructor
@@ -45,6 +48,7 @@ public class SettingsController {
     private final OllamaModelService ollamaModelService;
     private final CloudModelService cloudModelService;
     private final StorageSettingsService storageSettingsService;
+    private final DataModeService dataModes;
 
     @Operation(summary = "The model settings, without the keys",
             description = "Reports which providers have a key stored, never what it is.")
@@ -75,6 +79,22 @@ public class SettingsController {
     @PutMapping("/storage")
     public ResponseEntity<StorageSettingsDto> updateStorage(@RequestBody StorageSettingsDto.Update update) {
         return ResponseEntity.ok(storageSettingsService.update(update));
+    }
+
+    /** An administrator's too: it is a rule about people's documents, not about the machine. */
+    @PreAuthorize("@authz.admin()")
+    @Operation(summary = "How much document data the AI may be given")
+    @GetMapping("/data-access")
+    public ResponseEntity<DataModeDto> dataAccess() {
+        return ResponseEntity.ok(new DataModeDto(dataModes.current()));
+    }
+
+    @PreAuthorize("@authz.admin()")
+    @Operation(summary = "Change how much document data the AI may be given",
+            description = "Holds from the next question, in documents already open too.")
+    @PutMapping("/data-access")
+    public ResponseEntity<DataModeDto> updateDataAccess(@RequestBody @Valid DataModeDto request) {
+        return ResponseEntity.ok(new DataModeDto(dataModes.update(request.mode())));
     }
 
     @Operation(summary = "Ask a cloud vendor which models it will answer to",

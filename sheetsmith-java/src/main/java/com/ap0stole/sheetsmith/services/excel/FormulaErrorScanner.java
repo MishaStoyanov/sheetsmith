@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services.excel;
 
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -75,7 +76,10 @@ public class FormulaErrorScanner {
             for (Cell cell : row) {
                 if (found.size() >= MAX_REPORTED) return;
                 String error = errorOf(cell, evaluator);
-                if (error != null) {
+                // A cell over a hidden column is an error in the model's copy only, not in the file.
+                boolean withheld = cell.getSheet().getWorkbook() instanceof ModelCopy
+                        && FormulaError.NULL.getString().equals(error);
+                if (error != null && !withheld) {
                     found.add(new CellError(sheet.getSheetName(),
                             new CellReference(cell.getRowIndex(), cell.getColumnIndex()).formatAsString(),
                             error));

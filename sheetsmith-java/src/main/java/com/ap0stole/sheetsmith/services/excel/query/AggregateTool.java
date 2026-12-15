@@ -2,6 +2,7 @@ package com.ap0stole.sheetsmith.services.excel.query;
 
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.configs.ChatConfig;
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
 import com.ap0stole.sheetsmith.services.excel.SheetResolver;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
 import com.ap0stole.sheetsmith.services.excel.query.model.AggregateConfig;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -40,6 +42,12 @@ public class AggregateTool implements QueryTool {
     private static final String VALUE = "value";
 
     private static final String OPERATIONS = "SUM|AVG|MIN|MAX|COUNT|COUNT_DISTINCT|MEDIAN";
+    /** Answers that are one row's value, not a total. The median of an odd count is one too. */
+    private static final Set<String> SINGLE_VALUE = Set.of("MIN", "MAX", MEDIAN);
+
+    /** The fewest values a total may stand for when only totals are allowed. */
+    static final int MIN_GROUP = 5;
+
     private static final String BLANK_KEY = "(blank)";
 
     private final ObjectMapper mapper = JsonMapper.builder()
@@ -67,13 +75,28 @@ public class AggregateTool implements QueryTool {
     }
 
     @Override
+    public boolean allowedIn(DataMode mode) {
+        return mode != DataMode.STRUCTURE;
+    }
+
+    @Override
     public QueryResult execute(XSSFWorkbook workbook, Map<String, Object> properties) {
+        return execute(workbook, properties, DataMode.FULL);
+    }
+
+    @Override
+    public QueryResult execute(XSSFWorkbook workbook, Map<String, Object> properties, DataMode mode) {
+        boolean totalsOnly = mode != DataMode.FULL;
         AggregateConfig cfg = mapper.convertValue(properties, AggregateConfig.class);
 
         XSSFSheet sheet = SheetResolver.resolve(workbook, cfg.getSheetName(), cfg.getSheetIndex());
         CellRangeAddress range = CellRangeAddress.valueOf(cfg.getRange());
         String operation = normalizeOperation(cfg.getOperation());
         int column = requireColumn(cfg.getColumnIndex(), range, "columnIndex");
+        if (totalsOnly && SINGLE_VALUE.contains(operation)) {
+            throw new IllegalArgumentException(operation + " returns one cell's own value, and only totals"
+                    + " are allowed for this document — use SUM, AVG, COUNT or COUNT_DISTINCT.");
+        }
 
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         Map<String, Object> data = new LinkedHashMap<>();
@@ -82,7 +105,11 @@ public class AggregateTool implements QueryTool {
         if (cfg.getGroupByColumnIndex() == null) {
             List<Object> values = new ArrayList<>();
             for (int r = range.getFirstRow(); r <= range.getLastRow(); r++) {
-                values.add(QuerySupport.cellValue(sheet, r, column, evaluator));
+                values.add(QuerySupport.visible(QuerySupport.cellValue(sheet, r, column, evaluator), column));
+            }
+            if (totalsOnly && tooFew(operation, values)) {
+                throw new IllegalArgumentException("Fewer than " + MIN_GROUP + " values in that range, and only"
+                        + " totals over at least that many are allowed for this document.");
             }
             Object value = compute(operation, values);
             data.put(VALUE, value);
@@ -96,10 +123,15 @@ public class AggregateTool implements QueryTool {
         int groupCol = requireColumn(cfg.getGroupByColumnIndex(), range, "groupByColumnIndex");
         Map<String, List<Object>> buckets = new LinkedHashMap<>();
         for (int r = range.getFirstRow(); r <= range.getLastRow(); r++) {
-            Object key = QuerySupport.cellValue(sheet, r, groupCol, evaluator);
+            Object key = QuerySupport.visible(QuerySupport.cellValue(sheet, r, groupCol, evaluator), groupCol);
             String keyText = QuerySupport.isBlank(key) ? BLANK_KEY : QuerySupport.asText(key);
             buckets.computeIfAbsent(keyText, k -> new ArrayList<>())
-                    .add(QuerySupport.cellValue(sheet, r, column, evaluator));
+                    .add(QuerySupport.visible(QuerySupport.cellValue(sheet, r, column, evaluator), column));
+        }
+        if (totalsOnly) {
+            int found = buckets.size();
+            buckets.values().removeIf(values -> tooFew(operation, values));
+            data.put("groupsTooSmallToShow", found - buckets.size());
         }
 
         List<Map<String, Object>> groups = new ArrayList<>();
@@ -182,6 +214,14 @@ public class AggregateTool implements QueryTool {
                     .map(QuerySupport::asText).distinct().count();
             default -> throw new IllegalArgumentException("Unsupported operation: " + operation);
         };
+    }
+
+    /** A sum over one filled cell is that cell, however many blank rows stand around it. */
+    private static boolean tooFew(String operation, List<Object> values) {
+        boolean numeric = !operation.startsWith(COUNT);
+        return values.stream()
+                .filter(v -> numeric ? QuerySupport.asNumber(v) != null : !QuerySupport.isBlank(v))
+                .count() < MIN_GROUP;
     }
 
     private double median(List<Double> sorted) {

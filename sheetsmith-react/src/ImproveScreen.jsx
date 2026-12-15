@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
+import HideFromAi from './HideFromAi';
+import { useDocumentAccess } from './useDocumentAccess.js';
 import HealthPanel from './HealthPanel';
 import ChangesList from './ChangesList';
 import RunFailures, { failureText } from './RunFailures';
@@ -18,7 +20,7 @@ const mono = "'JetBrains Mono', monospace";
 
 // stage: 'upload' | 'analysing' | 'planning' | 'processing' | 'preview' | 'error'
 
-export default function ImproveScreen({ theme, capabilities, providerMode, onOpenSettings }) {
+export default function ImproveScreen({ theme, capabilities, providerMode, onOpenSettings, settingsVersion }) {
 
 
   const [file, setFile] = useState(null);
@@ -76,6 +78,8 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
   const [runUndone, setRunUndone] = useState(false);
   const [undoingRun, setUndoingRun] = useState(false);
   const [undoError, setUndoError] = useState(null);
+
+  const { access, hide } = useDocumentAccess(chatSessionId, revision, settingsVersion);
 
   // Manual grid edits are local until flushed to the session as a revision.
   const [savingEdits, setSavingEdits] = useState(false);
@@ -530,6 +534,10 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
               )}
             </div>
 
+            {stage === 'upload' && access && (
+              <HideFromAi access={access} onHide={hide} style={{ padding: '10px 18px', borderTop: '1px solid var(--border)' }} />
+            )}
+
             {stage === 'upload' && (
               <HealthPanel
                 sessionId={chatSessionId}
@@ -785,6 +793,8 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
         sessionStarting={chatStarting}
         sessionError={chatError}
         hasFile={!!file}
+        access={access}
+        onHide={hide}
         onMutated={handleChatMutation}
         onPlan={plan => handleRecipe(plan, null)}
         onBeforeSend={async () => (await flushEdits()).ok}

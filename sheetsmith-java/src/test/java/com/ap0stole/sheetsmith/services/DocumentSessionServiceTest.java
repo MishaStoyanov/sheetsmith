@@ -74,7 +74,21 @@ class DocumentSessionServiceTest {
                 stepRepository, new SessionSchemaCache(schemaExtractorService), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 // Nobody is signed in here, so the visibility rule answers yes to everything — which
                 // is the world these tests describe.
-                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
+                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)), mock(com.ap0stole.sheetsmith.services.DataModeService.class));
+    }
+
+    @Test
+    @DisplayName("answers from before the access changed are not replayed to the model")
+    void historyStartsAgainWhenAccessChanges() throws Exception {
+        DocumentSession session = openSession();
+        var before = com.ap0stole.sheetsmith.domain.entity.ChatMessage.of(session, ChatRole.ASSISTANT, "Ann earns 5500");
+        var after = com.ap0stole.sheetsmith.domain.entity.ChatMessage.of(session, ChatRole.USER, "and Bob?");
+        before.setCreatedAt(java.time.LocalDateTime.of(2026, 1, 1, 10, 0));
+        session.setAccessChangedAt(java.time.LocalDateTime.of(2026, 1, 1, 11, 0));
+        after.setCreatedAt(java.time.LocalDateTime.of(2026, 1, 1, 11, 0));
+        when(messageRepository.findBySessionIdOrderByIdAsc(session.getId())).thenReturn(List.of(before, after));
+
+        assertThat(service.recentHistoryPrompt(session.getId(), 12)).isEqualTo("User: and Bob?");
     }
 
     @Test

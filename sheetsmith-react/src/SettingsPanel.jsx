@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getCloudModels, getOllamaModels, getSettings, getStorageSettings,
-  updateSettings, updateStorageSettings } from './settingsApi.js';
+import Segmented from './components/Segmented.jsx';
+import { DATA_MODES } from './dataModes.js';
+import { getCloudModels, getDataMode, getOllamaModels, getSettings, getStorageSettings,
+  updateDataMode, updateSettings, updateStorageSettings } from './settingsApi.js';
 import { formatBytes, fromSizeInput, toSizeInput } from './components/bytes.js';
 
 const mono = "'JetBrains Mono', monospace";
@@ -51,14 +53,16 @@ function saveModelsCache(baseUrl, models) {
  * of model name relocate every file as a side effect.
  *
  * `maySetStorage` only hides the tab. The refusal itself is `@PreAuthorize` on the service, and it
- * holds for a request that never opened this panel.
+ * holds for a request that never opened this panel. `accessOnly` is an administrator, who may set how
+ * much data the AI gets and nothing else here.
  */
-export default function SettingsPanel({ open, onClose, maySetStorage = false }) {
+export default function SettingsPanel({ open, onClose, maySetStorage = false, accessOnly = false }) {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState('model');
+  const [tab, setTab] = useState(accessOnly ? 'access' : 'model');
+  const [dataMode, setDataMode] = useState(null);
 
   const [ollamaModels, setOllamaModels] = useState([]);
   const [fetchingModels, setFetchingModels] = useState(false);
@@ -94,7 +98,14 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
     setLoading(true);
     setError(null);
     setModelsError(null);
-    setTab('model');
+    setTab(accessOnly ? 'access' : 'model');
+    if (maySetStorage || accessOnly) {
+      getDataMode().then(d => setDataMode(d.mode)).catch(e => setError(e.message));
+    }
+    if (accessOnly) {
+      setLoading(false);
+      return;
+    }
     if (maySetStorage) {
       getStorageSettings().then(showStorage).catch(e => setError(e.message));
     }
@@ -106,7 +117,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }, [open, maySetStorage]);
+  }, [open, maySetStorage, accessOnly]);
 
   const handleFetchCloudModels = async (provider) => {
     setFetchingCloud(true);
@@ -157,6 +168,8 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
     try {
       if (tab === 'storage') {
         await saveStorage();
+      } else if (tab === 'access') {
+        await updateDataMode(dataMode);
       } else {
         setSettings(await updateSettings(settings));
       }
@@ -200,10 +213,10 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{maySetStorage ? 'Settings' : 'LLM settings'}</span>
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{maySetStorage || accessOnly ? 'Settings' : 'LLM settings'}</span>
           {maySetStorage && (
             <div style={{ display: 'flex', gap: 4, marginLeft: 16 }}>
-              {[['model', 'Model'], ['storage', 'Storage']].map(([key, label]) => (
+              {[['model', 'Model'], ['storage', 'Storage'], ['access', 'AI access']].map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => setTab(key)}
@@ -459,6 +472,13 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
             </>
           )}
 
+          {tab === 'access' && dataMode && (
+            <>
+              <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 8 }}>AI can read</div>
+              <Segmented name="data-mode" label="AI can read" options={DATA_MODES} value={dataMode} onChange={setDataMode} />
+            </>
+          )}
+
           {tab === 'storage' && storage && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* What is there now, measured off the disk rather than counted in the history: a
@@ -562,7 +582,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false }) 
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || loading || (tab === 'storage' ? !storage : !settings)}
+            disabled={saving || loading || !{ model: settings, storage, access: dataMode }[tab]}
             style={{ marginLeft: 'auto', height: 34, padding: '0 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: saving ? 'default' : 'pointer', opacity: saving ? 0.7 : 1 }}
           >
             {saving ? 'Saving…' : 'Save'}
