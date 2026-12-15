@@ -6,7 +6,7 @@ The app uses an LLM to generate an action plan (charts, formulas, sorting, forma
 There are two ways to work with a sheet:
 
 - **Improve** — one instruction, a reviewable plan, then apply. This is the main flow.
-- **Chat** — a side panel, available as soon as a file is uploaded, that answers questions and edits
+- **Chat** — its own screen, and a side panel in Improve, that answers questions and edits
   the sheet turn by turn.
 
 Both work on the same document. Uploading opens a **session**, whose working copy is an append-only
@@ -626,12 +626,17 @@ Response:
       { "order": 0, "tool": "EVAL_FORMULA", "text": "Evaluated =MAX(C2:C20)",
         "resultPreview": "1240", "success": true, "mutating": false }
     ],
-    "revisionAfter": null
+    "revisionAfter": null,
+    "proposed": 0
   },
   "mutated": false,
   "revision": 0
 }
 ```
+The chat changes nothing itself. When `proposed` is above zero, the answer proposes that many edits:
+`POST /api/chat/sessions/{sessionId}/messages/{id}/plan` returns them as a plan for
+`/api/excel/apply`. It is built from the saved steps, so it can be asked for again at any time.
+
 `mutated: true` means the working copy changed — re-fetch the file. `revisionAfter` on a message is
 what you pass (minus one) to undo that turn.
 

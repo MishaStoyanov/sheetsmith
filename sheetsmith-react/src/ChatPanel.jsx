@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, Fragment } from 'react';
 import HideFromAi from './HideFromAi.jsx';
 import Tooltip from './components/Tooltip.jsx';
 import { DATA_MODES } from './dataModes.js';
-import { CHAT_WIDTH } from './chatPanelLayout.js';
+import { CHAT_WIDE, CHAT_WIDTH } from './chatPanelLayout.js';
 import PromptRecall from './components/PromptRecall.jsx';
 import { getFrequentPrompts } from './api.js';
 import {
   getChatMessages,
+  getChatPlan,
   revertChatSession,
   sendChatMessage,
   streamChatMessage,
@@ -36,6 +37,7 @@ export default function ChatPanel({
   onPlan,
   access = null,
   onHide,
+  wide = false,
 }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -108,13 +110,23 @@ export default function ChatPanel({
         if (!(e instanceof StreamUnavailable)) throw e;
         res = await sendChatMessage(sessionId, text);
       }
-      if (res?.message) setMessages(prev => [...prev, { ...res.message, plan: res.plan }]);
+      if (res?.message) setMessages(prev => [...prev, res.message]);
       if (res?.mutated) await onMutated?.();
     } catch (e) {
       setTurnError(e.message);
     } finally {
       setSending(false);
       setLiveSteps([]);
+    }
+  };
+
+  const handleReview = async (msg) => {
+    setTurnError(null);
+    try {
+      const plan = await getChatPlan(sessionId, msg.id);
+      await onPlan?.(plan);
+    } catch (e) {
+      setTurnError(e.message);
     }
   };
 
@@ -133,13 +145,13 @@ export default function ChatPanel({
     }
   };
 
-  if (!open) return <CollapsedTab onOpen={() => onOpenChange(true)} />;
+  if (!open && !wide) return <CollapsedTab onOpen={() => onOpenChange(true)} />;
 
   const composerDisabled = !sessionId || sending;
 
   return (
     <>
-      {narrow && (
+      {narrow && !wide && (
         <div
           onClick={() => onOpenChange(false)}
           style={{ position: 'fixed', top: 54, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.45)', zIndex: 58 }}
@@ -149,13 +161,13 @@ export default function ChatPanel({
       <aside
         style={{
           position: 'fixed', top: 54, right: 0, bottom: 0, zIndex: 60,
-          width: narrow ? 'min(380px, 100vw)' : CHAT_WIDTH,
+          width: wide ? (narrow ? 'calc(100vw - 58px)' : CHAT_WIDE) : narrow ? 'min(380px, 100vw)' : CHAT_WIDTH,
           display: 'flex', flexDirection: 'column',
           background: 'var(--surface)', borderLeft: '1px solid var(--border-strong)',
           boxShadow: '-14px 0 36px var(--shadow)',
         }}
       >
-        <PanelHeader onCollapse={() => onOpenChange(false)} access={access} onHide={onHide} />
+        <PanelHeader onCollapse={wide ? null : () => onOpenChange(false)} access={access} onHide={onHide} />
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 14px 6px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {!hasFile && <EmptyState />}
@@ -174,21 +186,23 @@ export default function ChatPanel({
           {hasFile && sessionId && messages.length === 0 && !sending && <ReadyHint />}
 
           {messages.map(msg =>
-            msg.role === 'user'
+            roleOf(msg) === 'user'
               ? <UserBubble key={msg.id} text={msg.content} />
+              : roleOf(msg) === 'system'
+              ? <Note key={msg.id} tone="dim">{msg.content}</Note>
               : <Fragment key={msg.id}>
                   <AssistantMessage
                     msg={msg}
                     onUndo={() => handleUndo(msg)}
                     reverting={reverting === msg.id}
                   />
-                  {msg.plan && (
+                  {msg.proposed > 0 && (
                     <button
                       type="button"
-                      onClick={() => onPlan?.(msg.plan)}
+                      onClick={() => handleReview(msg)}
                       style={{ alignSelf: 'flex-start', flexShrink: 0, height: 30, padding: '0 12px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
                     >
-                      Review in Improve ({msg.plan.steps.length})
+                      Review in Improve ({msg.proposed})
                     </button>
                   )}
                 </Fragment>
@@ -219,6 +233,11 @@ export default function ChatPanel({
       </aside>
     </>
   );
+}
+
+/** The server writes roles in capitals; a message just typed here has not been there yet. */
+function roleOf(msg) {
+  return msg.role.toLowerCase();
 }
 
 // ── Chrome ──────────────────────────────────────────────────────────────────
@@ -261,13 +280,13 @@ function PanelHeader({ onCollapse, access, onHide }) {
             </span>
           </Tooltip>
         )}
-        <button
+        {onCollapse && <button
           onClick={onCollapse}
           title="Collapse"
           style={{ marginLeft: 'auto', width: 26, height: 26, borderRadius: 7, border: '1px solid var(--border-strong)', background: 'transparent', color: 'var(--text-dim)', fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', flexShrink: 0 }}
         >
           ›
-        </button>
+        </button>}
       </div>
       <div style={{ marginTop: 9, padding: '8px 10px', borderRadius: 9, background: 'var(--accent-soft)', color: 'var(--accent-text)', fontSize: 11, lineHeight: 1.5, display: 'flex', gap: 6 }}>
         <span style={{ color: 'var(--accent)', flexShrink: 0 }}>⟡</span>

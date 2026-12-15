@@ -84,12 +84,11 @@ class ChatAgentServiceTest {
         when(chatLlmService.renderResult(any())).thenReturn("{\"value\":1240}");
 
         com.ap0stole.sheetsmith.services.JobService jobService = mock(com.ap0stole.sheetsmith.services.JobService.class);
-        when(jobService.planFromSteps(any(), anyString(), any())).thenAnswer(call ->
-                new com.ap0stole.sheetsmith.domain.dto.PlanResponseDto("plan-1",
-                        call.<List<com.ap0stole.sheetsmith.domain.dto.PlanStepDto>>getArgument(2).stream()
-                                .map(step -> new com.ap0stole.sheetsmith.domain.dto.PlanStepDto(
-                                        step.index(), step.type(), step.properties(), "Do " + step.type()))
-                                .toList()));
+        when(jobService.describeSteps(any())).thenAnswer(call ->
+                call.<List<com.ap0stole.sheetsmith.domain.dto.PlanStepDto>>getArgument(0).stream()
+                        .map(step -> new com.ap0stole.sheetsmith.domain.dto.PlanStepDto(
+                                step.index(), step.type(), step.properties(), "Do " + step.type()))
+                        .toList());
 
         agent = new ChatAgentService(sessionService, jobService, toolRegistry, chatLlmService, chatConfig,
                 errorScanner, new ObjectMapper(), new SessionLockRegistry(), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
@@ -137,8 +136,7 @@ class ChatAgentServiceTest {
 
         assertThat(turn.mutated()).isFalse();
         assertThat(turn.message().revisionAfter()).isNull();
-        assertThat(turn.plan().planToken()).isEqualTo("plan-1");
-        assertThat(turn.plan().steps()).hasSize(1);
+        assertThat(turn.message().proposed()).isEqualTo(1);
         assertThat(turn.message().content()).startsWith(ChatAgentService.NOT_APPLIED);
         verify(sessionService, never()).commitRevision(any(), any());
     }
@@ -209,7 +207,7 @@ class ChatAgentServiceTest {
 
         ChatTurnDto turn = agent.send(SESSION_ID, "sort by revenue");
 
-        assertThat(turn.plan()).isNotNull();
+        assertThat(turn.message().proposed()).isPositive();
         assertThat(turn.message().steps()).hasSize(1);
         // Two calls rather than the three the escalating path needs for the same work.
         verify(chatLlmService, times(2)).decide(any(), any(), any(), any(), any(), eq(false));
@@ -316,7 +314,7 @@ class ChatAgentServiceTest {
 
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
-        assertThat(turn.plan()).isNotNull();
+        assertThat(turn.message().proposed()).isPositive();
         assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "• Do ADD_FORMULA");
         assertThat(turn.message().steps()).hasSize(3);
         assertThat(turn.message().steps().get(1)).satisfies(step -> {
