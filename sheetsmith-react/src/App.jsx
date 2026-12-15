@@ -135,6 +135,7 @@ export default function App() {
   const mayConfigure = mayDelete;
   // How much data the AI gets is an administrator's to set too, so they see that part alone.
   const maySetAccess = mayConfigure || manages;
+  const hasKeys = Boolean(capabilities.authEnabled && user);
 
   const tabs = [
     { route: 'improve', label: 'Improve', icon: <SheetIcon /> },
@@ -184,7 +185,7 @@ export default function App() {
         route={route}
         onNavigate={go}
         mayConfigure={mayConfigure}
-        onOpenSettings={maySetAccess ? () => setSettingsOpen(true) : null}
+        onOpenSettings={maySetAccess || hasKeys ? () => setSettingsOpen(true) : null}
         onSignOut={handleSignOut}
         tabs={tabs}
       >
@@ -194,7 +195,7 @@ export default function App() {
       {/* The whole panel is the superadmin's now, storage tab included: it holds the provider keys
           and the folder the files live in. The screen only stops offering it — the refusal is the
           chain and the service guards, and it holds for a request that never opened this panel. */}
-      <SettingsPanel open={settingsOpen} onClose={handleCloseSettings} maySetStorage={mayConfigure} accessOnly={!mayConfigure} />
+      <SettingsPanel open={settingsOpen} onClose={handleCloseSettings} maySetStorage={mayConfigure} accessOnly={!mayConfigure && manages} keys={hasKeys} keysOnly={!maySetAccess} />
     </div>
   );
 }
