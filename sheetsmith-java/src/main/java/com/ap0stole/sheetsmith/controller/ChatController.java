@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.services.excel.RevisionDiff;
 import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.domain.dto.DocumentSessionDto;
 import com.ap0stole.sheetsmith.domain.dto.chat.*;
@@ -82,6 +83,15 @@ public class ChatController {
     }
 
     /** The current working copy — the frontend re-fetches this whenever a turn changed the sheet. */
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Compare two revisions",
+            description = "Cells whose content or look differ, by position; at most 200 are listed.")
+    @GetMapping("/{sessionId}/diff")
+    public ResponseEntity<RevisionDiff.Result> diff(@PathVariable String sessionId,
+                                                    @RequestParam int from, @RequestParam int to) {
+        return ResponseEntity.ok(sessionService.diff(sessionId, from, to));
+    }
+
     @PreAuthorize("@access.maySeeSession(#sessionId)")
     @Operation(summary = "Check the document's health",
             description = "What looks wrong in the current revision: numbers stored as text, mixed spellings, duplicates and the like. No model is called.")

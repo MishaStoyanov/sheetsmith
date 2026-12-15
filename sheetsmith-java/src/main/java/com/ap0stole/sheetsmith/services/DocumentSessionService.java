@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services;
 
+import com.ap0stole.sheetsmith.services.excel.RevisionDiff;
 import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.configs.FileStorageConfig;
 import com.ap0stole.sheetsmith.domain.dto.ExcelSchemaDto;
@@ -110,6 +111,23 @@ public class DocumentSessionService {
     public DocumentSessionDto describe(String sessionId) {
         DocumentSession session = sessionOf(sessionId);
         return describe(session, session.getCurrentRevision(), schema(session));
+    }
+
+    /** The cells that differ between two revisions of one document. */
+    @Transactional(readOnly = true)
+    public RevisionDiff.Result diff(String sessionId, int from, int to) {
+        DocumentSession session = sessionOf(sessionId);
+        if (from < 0 || to < 0 || Math.max(from, to) > session.getCurrentRevision()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "No such revision", "revision");
+        }
+        try (InputStream a = Files.newInputStream(revisionPath(session, from));
+             InputStream b = Files.newInputStream(revisionPath(session, to));
+             XSSFWorkbook before = new XSSFWorkbook(a);
+             XSSFWorkbook after = new XSSFWorkbook(b)) {
+            return RevisionDiff.between(before, after);
+        } catch (IOException e) {
+            throw new ApiException(ErrorCode.PROCESSING_ERROR, "Could not compare the revisions: " + e.getMessage());
+        }
     }
 
     /** What looks wrong in the current revision; see {@link HealthCheck}. */
