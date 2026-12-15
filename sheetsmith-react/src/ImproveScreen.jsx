@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import HideFromAi from './HideFromAi';
 import { useDocumentAccess } from './useDocumentAccess.js';
+import FormulasPanel from './FormulasPanel';
 import HealthPanel from './HealthPanel';
 import ChangesList from './ChangesList';
 import RunFailures, { failureText } from './RunFailures';
@@ -230,6 +231,11 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     setError(null);
     setStage('planning');
     onNavigate?.('improve');
+  };
+
+  const addToPrompt = (text) => {
+    setPrompt(current => (current.trim() ? `${current.trim()}\n${text}` : text));
+    promptField.current?.focus();
   };
 
   const handleAnalyse = async () => {
@@ -574,10 +580,16 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
               <HealthPanel
                 sessionId={chatSessionId}
                 revision={revision}
-                onFix={text => {
-                  setPrompt(current => (current.trim() ? `${current.trim()}\n${text}` : text));
-                  promptField.current?.focus();
-                }}
+                onFix={addToPrompt}
+              />
+            )}
+
+            {stage === 'upload' && (
+              <FormulasPanel
+                key={chatSessionId}
+                sessionId={chatSessionId}
+                revision={revision}
+                onFix={addToPrompt}
               />
             )}
 

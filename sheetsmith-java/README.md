@@ -708,6 +708,8 @@ GET    /api/chat/sessions/{id}/messages   full history with step chains
 GET    /api/chat/sessions/{id}/file       current working copy (.xlsx)
 POST   /api/chat/sessions/{id}/edits      manual grid edits → one revision (see below)
 GET    /api/chat/sessions/{id}/access     what the AI may read
+GET    /api/chat/sessions/{id}/formulas   formulas, their dependencies and what looks wrong
+POST   /api/chat/sessions/{id}/formulas/explain   { "sheet": "Orders", "cell": "D2" } — asks the model
 PUT    /api/chat/sessions/{id}/access     { "hidden": [...] } — replaces the hidden columns
 POST   /api/chat/sessions/{id}/revert     { "revision": 3 } — undo, append-only
 DELETE /api/chat/sessions/{id}

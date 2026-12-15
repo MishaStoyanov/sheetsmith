@@ -1,5 +1,8 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.domain.dto.ExplainFormulaRequest;
+import com.ap0stole.sheetsmith.services.FormulaService;
+import com.ap0stole.sheetsmith.services.excel.audit.FormulaAudit;
 import com.ap0stole.sheetsmith.domain.dto.DataAccessDto;
 import com.ap0stole.sheetsmith.domain.dto.DataAccessRequest;
 import com.ap0stole.sheetsmith.services.DataAccessService;
@@ -57,6 +60,7 @@ public class ChatController {
     private final DocumentSessionService sessionService;
     private final ManualEditService manualEditService;
     private final DataAccessService dataAccess;
+    private final FormulaService formulas;
 
     @PreAuthorize("@authz.signedIn()")
     @Operation(summary = "Open a document",
@@ -121,6 +125,25 @@ public class ChatController {
     public ResponseEntity<DataAccessDto> changeAccess(@PathVariable String sessionId,
                                                       @RequestBody @Valid DataAccessRequest request) {
         return ResponseEntity.ok(dataAccess.update(sessionId, request));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Check the document's formulas",
+            description = "Every formula with what it reads and what reads it, and what looks wrong: errors, lost references, typed numbers, cells unlike their column, ranges that stop short. No model is called.")
+    @GetMapping("/{sessionId}/formulas")
+    public ResponseEntity<FormulaAudit.Result> formulas(@PathVariable String sessionId) {
+        return ResponseEntity.ok(formulas.audit(sessionId));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Explain one formula in words",
+            description = "The model is given the formula and the column titles, and no values.")
+    @ApiResponse(responseCode = "402", description = "The spend limit for this account is used up.",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @PostMapping("/{sessionId}/formulas/explain")
+    public ResponseEntity<Map<String, String>> explainFormula(@PathVariable String sessionId,
+                                                              @RequestBody @Valid ExplainFormulaRequest request) {
+        return ResponseEntity.ok(Map.of("explanation", formulas.explain(sessionId, request.sheet(), request.cell())));
     }
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")
