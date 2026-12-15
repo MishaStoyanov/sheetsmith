@@ -83,7 +83,11 @@ class ChatAgentServiceTest {
 
         com.ap0stole.sheetsmith.services.JobService jobService = mock(com.ap0stole.sheetsmith.services.JobService.class);
         when(jobService.planFromSteps(any(), anyString(), any())).thenAnswer(call ->
-                new com.ap0stole.sheetsmith.domain.dto.PlanResponseDto("plan-1", call.getArgument(2)));
+                new com.ap0stole.sheetsmith.domain.dto.PlanResponseDto("plan-1",
+                        call.<List<com.ap0stole.sheetsmith.domain.dto.PlanStepDto>>getArgument(2).stream()
+                                .map(step -> new com.ap0stole.sheetsmith.domain.dto.PlanStepDto(
+                                        step.index(), step.type(), step.properties(), "Do " + step.type()))
+                                .toList()));
 
         agent = new ChatAgentService(sessionService, jobService, toolRegistry, chatLlmService, chatConfig,
                 errorScanner, new ObjectMapper(), new SessionLockRegistry(), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
@@ -311,7 +315,7 @@ class ChatAgentServiceTest {
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
         assertThat(turn.plan()).isNotNull();
-        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "Added the margin column.");
+        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "• Do ADD_FORMULA");
         assertThat(turn.message().steps()).hasSize(3);
         assertThat(turn.message().steps().get(1)).satisfies(step -> {
             assertThat(step.tool()).isEqualTo("SELF_CHECK");
@@ -330,7 +334,7 @@ class ChatAgentServiceTest {
 
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
-        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "Added the margin column.");
+        assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "• Do ADD_FORMULA");
         assertThat(turn.message().steps()).hasSize(1);
         verify(errorScanner, times(2)).scan(any());   // the baseline and the check, never a third
         verify(toolRegistry, times(1)).invoke(any(), eq("ADD_FORMULA"), any());   // no repair pass
@@ -345,7 +349,7 @@ class ChatAgentServiceTest {
         ChatTurnDto turn = agent.send(SESSION_ID, "add a margin column");
 
         assertThat(turn.message().content())
-                .startsWith(ChatAgentService.NOT_APPLIED + "Added the margin column.")
+                .startsWith(ChatAgentService.NOT_APPLIED + "• Do ADD_FORMULA")
                 .contains("Sales!C4 #DIV/0!")
                 .contains("could not repair");
         assertThat(turn.message().steps().get(1)).satisfies(step -> {

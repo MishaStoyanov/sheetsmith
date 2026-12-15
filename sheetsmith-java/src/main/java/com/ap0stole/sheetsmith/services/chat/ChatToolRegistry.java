@@ -4,6 +4,7 @@ import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.llm.ActionCatalog;
 import com.ap0stole.sheetsmith.llm.ActionCatalogPrompt;
 import com.ap0stole.sheetsmith.services.excel.ActionHandler;
+import com.ap0stole.sheetsmith.services.excel.StepTense;
 import com.ap0stole.sheetsmith.services.excel.ActionRegistry;
 import com.ap0stole.sheetsmith.services.excel.query.QueryResult;
 import com.ap0stole.sheetsmith.services.excel.query.QueryTool;
@@ -28,6 +29,8 @@ import java.util.stream.Collectors;
 @Service
 @ConditionalOnChatEnabled
 public class ChatToolRegistry {
+
+    private static final String PROPOSED = "added to the proposal, NOT applied to the file yet";
 
     private final ActionRegistry actionRegistry;
     private final ActionCatalogPrompt catalog;
@@ -114,13 +117,15 @@ public class ChatToolRegistry {
     }
 
     private ToolInvocation runAction(XSSFWorkbook workbook, ActionHandler action, Map<String, Object> args) {
-        String description = actionRegistry.describe(action.getType(), args);
+        // Imperative: a chat edit is a proposal, and the past tense would say it had happened.
+        String description = actionRegistry.describe(action.getType(), args, StepTense.IMPERATIVE);
         try {
             // An action that only partly succeeded says so here; the model has to see that in its
             // trace, or it will answer "done" over a column it converted half of.
             String detail = action.execute(workbook, args);
             boolean hasDetail = detail != null && !detail.isBlank();
-            String outcome = hasDetail ? detail : "applied";
+            // "applied" here had the model telling people it had edited their file.
+            String outcome = PROPOSED + (hasDetail ? " — " + detail : "");
             String humanText = hasDetail ? description + " — " + detail : description;
             return ToolInvocation.ok(action.getType(), true, humanText, outcome, outcome);
         } catch (Exception e) {

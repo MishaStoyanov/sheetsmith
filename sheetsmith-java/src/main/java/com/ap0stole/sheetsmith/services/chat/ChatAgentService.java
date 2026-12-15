@@ -35,6 +35,7 @@ import java.io.FileInputStream;
 import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Map;
 
 /**
@@ -129,9 +130,12 @@ public class ChatAgentService {
                 // The edits happened to this copy only, so the model could see their effect and
                 // repair what they broke. The copy is dropped: what goes on is the list of steps,
                 // which the person reads and applies in the improve flow.
+                // The model's own wording is dropped here: a small one reports a proposal as done
+                // however it is told not to. What is left in the answer is the self-check's warning.
+                turn.answer = "";
                 selfHeal(turn, workbook);
                 turn.plan = jobService.planFromSteps(session, "Chat: " + text, proposedSteps(turn));
-                turn.answer = NOT_APPLIED + turn.answer;
+                turn.answer = proposal(turn.plan) + turn.answer;
             }
 
         } catch (ApiException e) {
@@ -142,6 +146,12 @@ public class ChatAgentService {
         }
 
         return persist(session, turn, session.getCurrentRevision());
+    }
+
+    private static String proposal(PlanResponseDto plan) {
+        return NOT_APPLIED + plan.steps().stream()
+                .map(step -> "• " + step.description())
+                .collect(Collectors.joining("\n"));
     }
 
     /** The edits that worked, in the order they were made. */
