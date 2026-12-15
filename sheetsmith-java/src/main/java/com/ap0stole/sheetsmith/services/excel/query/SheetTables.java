@@ -80,10 +80,17 @@ final class SheetTables {
 
         List<Integer> rowNumbers = new ArrayList<>();
         List<Object[]> rows = new ArrayList<>();
-        for (int r = header.getRowNum() + 1; r <= sheet.getLastRowNum(); r++) {
+        // Only the cells that exist: one stray cell in the last row of a sheet would otherwise cost
+        // seventeen billion reads.
+        for (Row row : sheet) {
+            int r = row.getRowNum();
+            if (r <= header.getRowNum()) {
+                continue;
+            }
             Object[] values = new Object[width];
             boolean any = false;
-            for (int c = 0; c < width; c++) {
+            for (var cell : row) {
+                int c = cell.getColumnIndex();
                 Object value = QuerySupport.cellValue(sheet, r, c, evaluator);
                 if (value instanceof String text && text.isBlank()) {
                     value = null;
