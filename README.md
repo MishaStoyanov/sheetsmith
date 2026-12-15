@@ -271,6 +271,16 @@ default), and the superadmin can say more than that under **Settings → Storage
 Both caps are optional and empty means no cap. A zero is refused rather than obeyed: it would mean
 "delete every run as it finishes", which is not something anybody says by leaving a box empty.
 
+## From Claude, n8n or a script
+
+Create a key in **Settings → API keys**. It acts for you on your documents, recipes and comparisons, and on nothing
+of the settings or accounts.
+
+- [`sheetsmith-mcp`](sheetsmith-mcp/): an MCP server, one file without dependencies. Query, check and reconcile Excel
+  files and replay recipes on them from Claude Desktop, Claude Code or another client.
+- [`sheetsmith-n8n`](sheetsmith-n8n/): an n8n node that applies a recipe to a file or checks it.
+- A script needs one call: `curl -H "Authorization: Bearer $KEY" -F file=@in.xlsx -o out.xlsx $URL/api/recipes/1/run`
+
 ## The API
 
 Everything the interface does is an HTTP call you can make yourself. The reference is generated from
