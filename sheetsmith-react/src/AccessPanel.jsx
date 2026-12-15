@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAccess, saveAccess } from './chatApi';
 import Button from './components/Button.jsx';
 import Checkbox from './components/Checkbox.jsx';
+import Radio from './components/Radio.jsx';
 
 const MODES = [
   { id: 'FULL', label: 'Values', hint: 'What each step returns. The chat can quote cells and run queries.' },
@@ -101,10 +102,15 @@ export default function AccessPanel({ sessionId, revision }) {
           <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
             <legend style={{ padding: 0, color: 'var(--text-dim)', marginBottom: 4 }}>How much</legend>
             {MODES.map(m => (
-              <label key={m.id} style={{ display: 'flex', gap: 8, padding: '3px 0', cursor: 'pointer' }}>
-                <input type="radio" name="ai-access" checked={mode === m.id} onChange={() => setMode(m.id)} />
-                <span>{m.label} <span style={{ color: 'var(--text-dim)' }}>— {m.hint}</span></span>
-              </label>
+              <Radio
+                key={m.id}
+                name="ai-access"
+                checked={mode === m.id}
+                onChange={() => setMode(m.id)}
+                label={m.label}
+                hint={m.hint}
+                style={{ padding: '3px 0' }}
+              />
             ))}
           </fieldset>
 
