@@ -46,6 +46,16 @@ export function ChatIcon() {
   );
 }
 
+/** Two pages, side by side. */
+export function CompareIcon() {
+  return (
+    <Glyph>
+      <rect x="2" y="3" width="4.8" height="10" rx="1.2" />
+      <rect x="9.2" y="3" width="4.8" height="10" rx="1.2" />
+    </Glyph>
+  );
+}
+
 /** A clock. History is a question about when, so the icon is about when. */
 export function ClockIcon() {
   return (

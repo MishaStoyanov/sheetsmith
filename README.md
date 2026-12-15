@@ -85,6 +85,9 @@ what would change and writes nothing until you say so.
 - **Recipes.** Save an approved plan and apply it to the next file of the same kind. Columns are found
   by their titles and ranges stretch to the new number of rows. No model is called; a step that cannot
   be moved for certain is refused with the reason.
+- **Compare two files.** A statement against the books, orders against payments: what matched, what is
+  missing, where the sums differ. Part payments are added up first, the columns to match by are
+  suggested from the values they share, and the result downloads as a workbook. No model is involved.
 - **SQL in the chat.** `GET_SCHEMA` and `RUN_SQL` let it group, join sheets and rank. The database is
   a throwaway copy with no access to files or the network.
 

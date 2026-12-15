@@ -141,6 +141,29 @@ mvn spring-boot:run
 
 ---
 
+## Comparing two files
+
+Both files are opened as sessions, and neither is changed.
+
+```
+GET  /api/reconcile/suggest?left={id}&right={id}   sheets and columns of both, and the best-matching choice
+POST /api/reconcile                                the comparison, at most 200 entries of each kind
+POST /api/reconcile/report                         all of it, as an .xlsx
+```
+
+```json
+{ "left":  { "sessionId": "…", "sheet": "Orders", "keys": ["A"], "amount": "D" },
+  "right": { "sessionId": "…", "sheet": "Bank",   "keys": ["B"], "amount": "C" },
+  "tolerance": 0.01, "ignoreSign": false }
+```
+
+Keys are compared without case, spaces, dashes and leading zeros, so `00123` meets `123` and `INV 7`
+meets `inv-7`. Rows with the same key are added up before the sums are compared. An amount that is
+empty or not a number makes the entry `DIFFERENT` and is marked, since a silent zero would hide it.
+Dates have to be equal: there is no "within three days" yet.
+
+---
+
 ## What the AI may read
 
 **How much** is one answer for the whole instance: Settings → AI access, or
