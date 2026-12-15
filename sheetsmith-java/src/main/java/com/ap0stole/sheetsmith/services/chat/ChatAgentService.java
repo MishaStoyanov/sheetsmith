@@ -2,7 +2,6 @@ package com.ap0stole.sheetsmith.services.chat;
 
 import com.ap0stole.sheetsmith.services.JobService;
 import com.ap0stole.sheetsmith.domain.dto.PlanStepDto;
-import com.ap0stole.sheetsmith.domain.dto.PlanResponseDto;
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.configs.ChatConfig;
 import com.ap0stole.sheetsmith.domain.dto.chat.ChatMessageDto;
@@ -35,7 +34,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 
 import java.io.FileInputStream;
-import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -139,8 +137,8 @@ public class ChatAgentService {
                 // however it is told not to. What is left in the answer is the self-check's warning.
                 turn.answer = "";
                 selfHeal(turn, workbook);
-                turn.plan = jobService.planFromSteps(session, "Chat: " + text, proposedSteps(turn));
-                turn.answer = proposal(turn.plan) + turn.answer;
+                turn.answer = proposal(jobService.describeSteps(
+                        ChatPlanService.planSteps(steps(turn), objectMapper))) + turn.answer;
             }
 
         } catch (ApiException e) {
@@ -153,23 +151,18 @@ public class ChatAgentService {
         return persist(session, turn, session.getCurrentRevision());
     }
 
-    private static String proposal(PlanResponseDto plan) {
-        return NOT_APPLIED + plan.steps().stream()
+    private static String proposal(List<PlanStepDto> steps) {
+        return NOT_APPLIED + steps.stream()
                 .map(step -> "• " + step.description())
                 .collect(Collectors.joining("\n"));
     }
 
-    /** The edits that worked, in the order they were made. */
-    private List<PlanStepDto> proposedSteps(Turn turn) {
-        List<PlanStepDto> steps = new ArrayList<>();
+    private List<ChatStepDto> steps(Turn turn) {
+        List<ChatStepDto> steps = new ArrayList<>();
         for (int i = 0; i < turn.invocations.size(); i++) {
-            ToolInvocation invocation = turn.invocations.get(i);
-            // A small model sometimes repeats a call it has just made; doing it once says the same.
-            boolean repeated = !steps.isEmpty() && steps.getLast().type().equals(invocation.tool())
-                    && Objects.equals(steps.getLast().properties(), turn.args.get(i));
-            if (invocation.mutating() && invocation.success() && !repeated) {
-                steps.add(new PlanStepDto(steps.size(), invocation.tool(), turn.args.get(i), null));
-            }
+            ToolInvocation done = turn.invocations.get(i);
+            steps.add(new ChatStepDto(i, done.tool(), done.humanText(), done.resultPreview(),
+                    writeArgs(turn.args.get(i)), done.success(), done.error(), done.mutating()));
         }
         return steps;
     }
@@ -352,7 +345,7 @@ public class ChatAgentService {
                 .append(' ').append(writeArgs(decision.args())).append(" → ");
         if (invocation.success()) {
             turn.trace.append(invocation.mutating()
-                    ? invocation.resultPreview()
+                    ? String.valueOf(invocation.data())
                     : chatLlmService.renderResult(invocation.data()));
         } else {
             turn.trace.append("ERROR: ").append(invocation.error());
@@ -379,7 +372,7 @@ public class ChatAgentService {
         sessionService.saveSteps(steps);
 
         List<ChatStepDto> stepDtos = steps.stream().map(ChatStepDto::from).toList();
-        return new ChatTurnDto(ChatMessageDto.from(message, stepDtos), false, revision, turn.plan);
+        return new ChatTurnDto(ChatMessageDto.from(message, stepDtos), false, revision);
     }
 
     private String list(List<CellError> errors) {
@@ -417,7 +410,6 @@ public class ChatAgentService {
         /** The one-time editing pass has run — the rules are up and the error baseline is taken. */
         private boolean escalated;
         private boolean mutated;
-        private PlanResponseDto plan;
         private boolean readOnly;
         private int stepNumber;
         private int emitted;

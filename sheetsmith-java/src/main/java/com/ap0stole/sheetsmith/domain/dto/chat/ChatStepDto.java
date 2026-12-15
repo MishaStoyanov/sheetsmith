@@ -1,5 +1,8 @@
 package com.ap0stole.sheetsmith.domain.dto.chat;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import com.ap0stole.sheetsmith.domain.entity.ChatStep;
 import com.ap0stole.sheetsmith.services.chat.ToolInvocation;
 
@@ -28,6 +31,19 @@ public record ChatStepDto(
                 step.isSuccess(),
                 step.getErrorMessage(),
                 step.isMutating());
+    }
+
+    /** The edits that worked, in order. A small model sometimes repeats a call it has just made; once is enough. */
+    public static List<ChatStepDto> proposed(List<ChatStepDto> steps) {
+        List<ChatStepDto> edits = new ArrayList<>();
+        for (ChatStepDto step : steps) {
+            boolean repeated = !edits.isEmpty() && edits.getLast().tool().equals(step.tool())
+                    && Objects.equals(edits.getLast().args(), step.args());
+            if (step.mutating() && step.success() && !repeated) {
+                edits.add(step);
+            }
+        }
+        return edits;
     }
 
     /**

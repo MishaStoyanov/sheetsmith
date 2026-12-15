@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('./chatApi', () => ({
   getChatMessages: vi.fn(),
+  getChatPlan: vi.fn(),
   sendChatMessage: vi.fn(),
   streamChatMessage: vi.fn(),
   revertChatSession: vi.fn(),
@@ -10,7 +11,7 @@ vi.mock('./chatApi', () => ({
 }));
 
 import ChatPanel from './ChatPanel.jsx';
-import { getChatMessages, streamChatMessage } from './chatApi';
+import { getChatMessages, getChatPlan, streamChatMessage } from './chatApi';
 
 /**
  * The product's claim is that every answer is auditable: the reply carries the chain of steps that
@@ -76,10 +77,10 @@ describe('ChatPanel', () => {
 
   it('offers a proposed change for review instead of saying it was made', async () => {
     const plan = { planToken: 't', steps: [{ index: 0, type: 'FREEZE_PANES', properties: {} }] };
+    getChatPlan.mockResolvedValue(plan);
     streamChatMessage.mockResolvedValue({
-      message: { id: 9, role: 'assistant', content: 'This will freeze the top row.', steps: [] },
+      message: { id: 9, role: 'assistant', content: 'This will freeze the top row.', steps: [], proposed: 1 },
       mutated: false,
-      plan,
     });
     const onPlan = vi.fn();
     render(<ChatPanel open sessionId="s1" hasFile onOpenChange={() => {}} onPlan={onPlan} />);
@@ -89,6 +90,23 @@ describe('ChatPanel', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     fireEvent.click(await screen.findByRole('button', { name: 'Review in Improve (1)' }));
 
-    expect(onPlan).toHaveBeenCalledWith(plan);
+    await waitFor(() => expect(onPlan).toHaveBeenCalledWith(plan));
+    expect(getChatPlan).toHaveBeenCalledWith('s1', 9);
+  });
+
+  it('shows a reloaded conversation as it was, its proposal included', async () => {
+    getChatMessages.mockResolvedValue([
+      { id: 1, role: 'USER', content: 'freeze the header', steps: [], proposed: 0 },
+      { id: 2, role: 'ASSISTANT', content: 'Proposed', steps: [], proposed: 2 },
+      { id: 3, role: 'SYSTEM', content: 'Edited by hand: 1 cell.', steps: [], proposed: 0 },
+    ]);
+    getChatPlan.mockRejectedValue(new Error('The session has expired'));
+    render(<ChatPanel open wide sessionId="s1" hasFile onOpenChange={() => {}} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review in Improve (2)' }));
+    expect(await screen.findByText('The session has expired')).toBeTruthy();
+    // The question is the person's bubble, not an answer, and only the answer can be reviewed.
+    expect(screen.getByText('freeze the header').style.alignSelf).toBe('flex-end');
+    expect(screen.queryByTitle('Collapse')).toBeNull();
   });
 });

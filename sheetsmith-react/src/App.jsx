@@ -3,10 +3,11 @@ import { themes } from './theme.js';
 import AppShell from './AppShell.jsx';
 import AnalyticsScreen from './AnalyticsScreen.jsx';
 import PricesScreen from './PricesScreen.jsx';
-import { ChartIcon, ClockIcon, SheetIcon, TagIcon, UsersIcon } from './components/NavIcons.jsx';
+import { ChartIcon, ChatIcon, ClockIcon, SheetIcon, TagIcon, UsersIcon } from './components/NavIcons.jsx';
 import ImproveScreen from './ImproveScreen.jsx';
 import UsersScreen from './UsersScreen.jsx';
 import HistoryScreen from './HistoryScreen.jsx';
+import { rememberDocument } from './openDocument.js';
 import LoginScreen from './LoginScreen.jsx';
 import NotFound from './NotFound.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
@@ -105,13 +106,14 @@ export default function App() {
 
   const handleSignOut = async () => {
     await logout();
+    rememberDocument(null);
     setUser(null);
     go('improve');
   };
 
   // Nothing is rendered until it is known whether a login is needed, so the app never flashes a
-  // screen the user does not need.
-  if (capabilities.authEnabled && !authChecked) {
+  // screen the user does not need — nor asks for the open document before it may.
+  if (!authChecked) {
     return <div style={{ ...themes[theme], minHeight: '100vh', background: 'var(--canvas)' }} />;
   }
 
@@ -138,6 +140,7 @@ export default function App() {
 
   const tabs = [
     { route: 'improve', label: 'Improve', icon: <SheetIcon /> },
+    ...(capabilities.chatEnabled ? [{ route: 'chat', label: 'Chat', icon: <ChatIcon /> }] : []),
     { route: 'history', label: 'History', icon: <ClockIcon /> },
     { route: 'analytics', label: 'Analytics', icon: <ChartIcon /> },
     // Beside analytics rather than inside settings: settings are about which model this instance
@@ -149,9 +152,14 @@ export default function App() {
     ...(capabilities.authEnabled && manages ? [{ route: 'users', label: 'Users', icon: <UsersIcon /> }] : []),
   ];
 
+  const documentScreen = view => (
+    <ImproveScreen key="document" view={view} onNavigate={go} theme={theme} settingsVersion={settingsVersion} capabilities={capabilities} providerMode={providerMode}
+      onOpenSettings={mayConfigure ? () => setSettingsOpen(true) : null} />
+  );
+
   const screens = {
-    improve: <ImproveScreen theme={theme} settingsVersion={settingsVersion} capabilities={capabilities} providerMode={providerMode}
-      onOpenSettings={mayConfigure ? () => setSettingsOpen(true) : null} />,
+    improve: documentScreen('improve'),
+    ...(capabilities.chatEnabled ? { chat: documentScreen('chat') } : {}),
     history: <HistoryScreen authEnabled={capabilities.authEnabled} mayDelete={mayDelete} />,
     analytics: <AnalyticsScreen theme={theme} user={user} />,
     prices: <PricesScreen mayDelete={mayDelete} mayEdit={mayConfigure} />,

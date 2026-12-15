@@ -23,7 +23,10 @@ export async function createChatSession(file) {
 // → { sessionId, filename, revision, sheets: [names], charts: [definitions] }
 export async function getChatSession(sessionId) {
   const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}`);
-  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not load chat session: ${res.status}`));
+  if (!res.ok) {
+    const message = await readErrorMessage(res, `Could not load chat session: ${res.status}`);
+    throw Object.assign(new Error(message), { status: res.status });
+  }
   return res.json();
 }
 
@@ -113,6 +116,13 @@ export async function streamChatMessage(sessionId, text, onStep) {
 export async function getChatMessages(sessionId) {
   const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/messages`);
   if (!res.ok) throw new Error(await readErrorMessage(res, `Could not load messages: ${res.status}`));
+  return res.json();
+}
+
+// The edits an answer proposed, as a plan to review. → { planToken, steps }
+export async function getChatPlan(sessionId, messageId) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/messages/${messageId}/plan`, { method: 'POST' });
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not open the proposal: ${res.status}`));
   return res.json();
 }
 

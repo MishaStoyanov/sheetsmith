@@ -7,6 +7,8 @@ import com.ap0stole.sheetsmith.domain.dto.chat.ChatTurnDto;
 import com.ap0stole.sheetsmith.domain.dto.chat.SendMessageRequest;
 import com.ap0stole.sheetsmith.services.DocumentSessionService;
 import com.ap0stole.sheetsmith.services.chat.ChatAgentService;
+import com.ap0stole.sheetsmith.services.chat.ChatPlanService;
+import com.ap0stole.sheetsmith.domain.dto.PlanResponseDto;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -47,6 +49,7 @@ public class ChatMessageController {
     private final ChatAgentService agentService;
     private final ChatConfig chatConfig;
     private final DocumentSessionService sessionService;
+    private final ChatPlanService plans;
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")
     @Operation(summary = "Send a message and wait for the answer",
@@ -61,6 +64,16 @@ public class ChatMessageController {
     public ResponseEntity<ChatTurnDto> send(@PathVariable String sessionId,
                                             @RequestBody @Valid SendMessageRequest request) {
         return ResponseEntity.ok(agentService.send(sessionId, request.text().trim()));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Get an answer's proposed edits as a plan to review",
+            description = "Built from the saved steps, so it can be asked for again at any time. Applied with /api/excel/apply; no model is called.")
+    @ApiResponse(responseCode = "400", description = "That answer proposes no changes, or belongs to another document.",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @PostMapping("/{sessionId}/messages/{messageId}/plan")
+    public ResponseEntity<PlanResponseDto> plan(@PathVariable String sessionId, @PathVariable long messageId) {
+        return ResponseEntity.ok(plans.plan(sessionId, messageId));
     }
 
     /**

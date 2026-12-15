@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export const CHAT_WIDTH = 380;
+/** On its own screen the chat takes half of it and the sheet the rest. */
+export const CHAT_WIDE = '50vw';
 export const CHAT_BREAKPOINT = 1100;
 
 const OPEN_KEY = 'ss-chat-open';
@@ -17,7 +19,7 @@ const OPEN_KEY = 'ss-chat-open';
  * panel and on a narrow one leaves it shut, which is the right default in both cases and neither
  * is a preference anybody expressed.
  */
-export function useChatPanelLayout() {
+export function useChatPanelLayout(wide = false) {
   const [open, setOpenState] = useState(() => {
     // localStorage is unavailable in a private window and in some embedded contexts, and a
     // preference nobody can read is not worth failing a render over.
@@ -53,6 +55,6 @@ export function useChatPanelLayout() {
     setOpen,
     // Docked and wide enough to sit beside the page: the page gives up that much width. Over a
     // narrow screen the panel covers the page instead, and the page gives up nothing.
-    pageOffset: open && !narrow ? CHAT_WIDTH : 0,
+    pageOffset: narrow ? '0px' : wide ? CHAT_WIDE : open ? `${CHAT_WIDTH}px` : '0px',
   };
 }

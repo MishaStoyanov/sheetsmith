@@ -136,11 +136,10 @@ public class ChatToolRegistry {
             String detail = action.execute(workbook, args);
             boolean hasDetail = detail != null && !detail.isBlank();
             // "applied" is what tells the model the step is done; anything that sounds like it is
-            // not makes it try again until the step budget is gone. The answer the person reads is
-            // written by the server, so the word never reaches them.
+            // not makes it try again until the step budget is gone. The person is shown "proposed".
             String outcome = hasDetail ? detail : "applied";
             String humanText = hasDetail ? description + " — " + detail : description;
-            return ToolInvocation.ok(action.getType(), true, humanText, outcome, outcome);
+            return ToolInvocation.ok(action.getType(), true, humanText, hasDetail ? detail : "proposed", outcome);
         } catch (Exception e) {
             log.warn("Action {} failed in chat: {}", action.getType(), e.getMessage());
             return ToolInvocation.failed(action.getType(), true, description, errorText(e));

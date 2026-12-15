@@ -1,7 +1,7 @@
 # SheetSmith — the UI
 
 The React front end of [SheetSmith](../README.md): upload a spreadsheet, read the plan the model
-proposed, edit or drop any step, apply it — and a chat panel beside it that answers questions about
+proposed, edit or drop any step, apply it — and a chat, beside it or on its own screen, that answers questions about
 the sheet and edits it turn by turn.
 
 It is one screen. The grid, the plan cards and the chat all work on the same document, and every one

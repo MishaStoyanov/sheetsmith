@@ -37,6 +37,15 @@ export function SheetIcon() {
   );
 }
 
+/** A speech bubble. */
+export function ChatIcon() {
+  return (
+    <Glyph>
+      <path d="M3.6 3h8.8a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6H7.2L4.4 13.6v-2.4h-.8A1.6 1.6 0 0 1 2 9.6v-5A1.6 1.6 0 0 1 3.6 3z" />
+    </Glyph>
+  );
+}
+
 /** A clock. History is a question about when, so the icon is about when. */
 export function ClockIcon() {
   return (

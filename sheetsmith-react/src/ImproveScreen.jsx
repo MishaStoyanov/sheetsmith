@@ -14,14 +14,19 @@ import { useChatPanelLayout } from './chatPanelLayout.js';
 import PromptRecall from './components/PromptRecall.jsx';
 import { generatePlan, applyPlan, describeSteps, getFrequentPrompts, getJobStatus, suggestPlan } from './api.js';
 import { createChatSession, deleteChatSession, getChatFile, getChatSession, revertChatSession, saveChatEdits } from './chatApi.js';
+import { rememberDocument, rememberedDocument } from './openDocument.js';
 import { parseWorkbook, applyEditsToBuffer } from './parseSheet.js';
 
 const mono = "'JetBrains Mono', monospace";
 
 // stage: 'upload' | 'analysing' | 'planning' | 'processing' | 'preview' | 'error'
 
-export default function ImproveScreen({ theme, capabilities, providerMode, onOpenSettings, settingsVersion }) {
-
+/**
+ * The open document, worked on from two sides: the improve flow, and the chat beside the sheet. One
+ * component for both, so moving between them keeps the document, the plan and the unsaved edits.
+ */
+export default function ImproveScreen({ theme, capabilities, providerMode, onOpenSettings, settingsVersion, view = 'improve', onNavigate }) {
+  const chatting = view === 'chat';
 
   const [file, setFile] = useState(null);
   const [prompt, setPrompt] = useState('');
@@ -66,7 +71,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
   }, [stage]);
 
   // ── Session — the single home of the sheet, required by BOTH flows ─────────
-  const chatLayout = useChatPanelLayout();
+  const chatLayout = useChatPanelLayout(chatting);
   const [chatSessionId, setChatSessionId] = useState(null);
   const [chatStarting, setChatStarting] = useState(false);
   const [chatError, setChatError] = useState(null);
@@ -100,6 +105,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     try {
       const session = await createChatSession(f);
       setChatSessionId(session.sessionId);
+      rememberDocument(session.sessionId);
       applySession(session);
     } catch (e) {
       setChatError(e.message);
@@ -107,6 +113,27 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
       setChatStarting(false);
     }
   };
+
+  // Back from a reload, or from another screen: the same document, where the server has it now.
+  const [restoring, setRestoring] = useState(() => !!rememberedDocument());
+  useEffect(() => {
+    const sessionId = rememberedDocument();
+    if (!sessionId) return undefined;
+    let live = true;
+    Promise.all([getChatSession(sessionId), getChatFile(sessionId)])
+      .then(([session, buffer]) => {
+        if (!live) return;
+        setFile({ name: session.filename, size: buffer.byteLength });
+        setResultBuffer(buffer);
+        setParsedSheet(parseWorkbook(buffer));
+        setChatSessionId(sessionId);
+        applySession(session);
+      })
+      // Forgotten only when it is gone or somebody else's; a server that is down may come back.
+      .catch(e => { if (live && (e.status === 403 || e.status === 404)) rememberDocument(null); })
+      .finally(() => { if (live) setRestoring(false); });
+    return () => { live = false; };
+  }, []);
 
   // Show the sheet from the moment it is uploaded, before the session has answered.
   const loadLocalSheet = async (f) => {
@@ -124,6 +151,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
   const clearSheetAndChat = () => {
     if (chatSessionId) deleteChatSession(chatSessionId).catch(() => {});
     setChatSessionId(null);
+    rememberDocument(null);
     setChatStarting(false);
     setChatError(null);
     setRevision(null);
@@ -201,6 +229,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     setPrompt(name ? `Recipe: ${name}` : 'Proposed in chat');
     setError(null);
     setStage('planning');
+    onNavigate?.('improve');
   };
 
   const handleAnalyse = async () => {
@@ -455,23 +484,25 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     <>
       {/* Page — shrinks when the chat panel is docked on a wide screen. `--page-w` is what is left
           over, so a wide sheet preview knows how far out of the reading column it may spill. */}
-      <div style={{ paddingRight: chatLayout.pageOffset, transition: 'padding-right 0.2s ease', '--page-w': `calc(100vw - ${chatLayout.pageOffset}px)` }}>
+      <div style={{ paddingRight: chatLayout.pageOffset, transition: 'padding-right 0.2s ease', '--page-w': `calc(100vw - ${chatLayout.pageOffset})` }}>
       <div style={{ maxWidth: stage === 'planning' ? 1100 : 760, margin: '0 auto', padding: '52px 28px 100px' }}>
 
         {/* Hero */}
-        {stage === 'upload' && !file && (
+        {stage === 'upload' && !file && !restoring && (
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
             <h1 style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.15, margin: '0 0 14px' }}>
-              Improve any spreadsheet,<br />right on your machine.
+              {chatting ? 'Ask your spreadsheet.' : <>Improve any spreadsheet,<br />right on your machine.</>}
             </h1>
-            <p style={{ fontSize: 15, color: 'var(--text-dim)', margin: 0, lineHeight: 1.6 }}>
+            {!chatting && <p style={{ fontSize: 15, color: 'var(--text-dim)', margin: 0, lineHeight: 1.6 }}>
               Drop in an .xlsx, describe what you want in plain words,<br />and review every change before it’s applied.
-            </p>
+            </p>}
           </div>
         )}
 
+        {restoring && <div style={{ fontSize: 13, color: 'var(--text-dim)', textAlign: 'center' }}>Opening your document…</div>}
+
         {/* Upload + Prompt card */}
-        {(stage === 'upload' || stage === 'analysing') && (
+        {!restoring && (stage === 'upload' || stage === 'analysing' || (chatting && !file)) && (
           <div style={{ border: '1px solid var(--border-strong)', borderRadius: 16, background: 'var(--surface)', boxShadow: '0 10px 30px var(--shadow)', overflow: 'hidden' }}>
 
             {/* File zone */}
@@ -508,6 +539,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
               </div>
             )}
 
+            {!chatting && <>
             {/* Prompt */}
             <div style={{ padding: '16px 18px 12px' }}>
               <textarea
@@ -586,11 +618,12 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 {stage === 'analysing' ? 'Analysing…' : sessionPreparing ? 'Preparing…' : 'Analyse →'}
               </button>
             </div>
+            </>}
           </div>
         )}
 
         {/* Your sheet — visible from upload on, so chat edits are actually seen */}
-        {stage === 'upload' && file && parsedSheet && (
+        {(stage === 'upload' || chatting) && file && parsedSheet && (
           <div style={{ marginTop: 28 }}>
             <SectionLabel>Your sheet{cellEdits.length > 0 ? ` · ${cellEdits.length} unsaved edit${cellEdits.length > 1 ? 's' : ''}` : ''}</SectionLabel>
             <SheetGrid
@@ -605,7 +638,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
               <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-                Describe an improvement above, or ask the assistant on the right for a change right now.
+                {!chatting && 'Describe an improvement above, or ask the assistant on the right.'}
               </span>
               <button
                 onClick={handleExport}
@@ -618,6 +651,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
           </div>
         )}
 
+        {!chatting && <>
         {/* Analysing spinner */}
         {stage === 'analysing' && (
           <div style={{ marginTop: 20, padding: '22px 24px', border: '1px solid var(--border)', borderRadius: 14, background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -781,11 +815,12 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
             </div>
           </>
         )}
+        </>}
       </div>
       </div>
 
       {/* Chat assistant — available at every stage, from upload on, unless this instance has none */}
-      {capabilities.chatEnabled && <ChatPanel
+      {capabilities.chatEnabled && !(chatting && chatLayout.narrow && !file) && <ChatPanel
         open={chatLayout.open}
         onOpenChange={chatLayout.setOpen}
         narrow={chatLayout.narrow}
@@ -795,6 +830,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
         hasFile={!!file}
         access={access}
         onHide={hide}
+        wide={chatting}
         onMutated={handleChatMutation}
         onPlan={plan => handleRecipe(plan, null)}
         onBeforeSend={async () => (await flushEdits()).ok}
