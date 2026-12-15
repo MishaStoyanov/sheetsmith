@@ -30,8 +30,6 @@ import java.util.stream.Collectors;
 @ConditionalOnChatEnabled
 public class ChatToolRegistry {
 
-    private static final String PROPOSED = "added to the proposal, NOT applied to the file yet";
-
     private final ActionRegistry actionRegistry;
     private final ActionCatalogPrompt catalog;
     private final Map<String, QueryTool> queryTools;
@@ -124,8 +122,10 @@ public class ChatToolRegistry {
             // trace, or it will answer "done" over a column it converted half of.
             String detail = action.execute(workbook, args);
             boolean hasDetail = detail != null && !detail.isBlank();
-            // "applied" here had the model telling people it had edited their file.
-            String outcome = PROPOSED + (hasDetail ? " — " + detail : "");
+            // "applied" is what tells the model the step is done; anything that sounds like it is
+            // not makes it try again until the step budget is gone. The answer the person reads is
+            // written by the server, so the word never reaches them.
+            String outcome = hasDetail ? detail : "applied";
             String humanText = hasDetail ? description + " — " + detail : description;
             return ToolInvocation.ok(action.getType(), true, humanText, outcome, outcome);
         } catch (Exception e) {
