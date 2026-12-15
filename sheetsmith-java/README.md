@@ -160,7 +160,7 @@ That is enforced by removing the parts that could, not by not calling them:
 |---|---|
 | `POST /api/chat/sessions/{id}/messages` and `/messages/stream` | the chat turn itself |
 | `ChatAgentService`, `ChatToolRegistry` | run the tools and talk to the model |
-| `READ_RANGE`, `AGGREGATE`, `FIND_ROWS`, `DESCRIBE_COLUMN`, `EVAL_FORMULA` | the tools that read cells |
+| `READ_RANGE`, `AGGREGATE`, `FIND_ROWS`, `DESCRIBE_COLUMN`, `EVAL_FORMULA`, `GET_SCHEMA`, `RUN_SQL` | the tools that read cells |
 | `POST /api/excel/suggest` | inspects real values to ground its suggestions |
 | the label beside an existing formula | read out of a cell, so not structure |
 
@@ -848,6 +848,10 @@ questions without the model ever seeing the data.
 | `FIND_ROWS` | Filter, sort and return matching rows |
 | `DESCRIBE_COLUMN` | Type, blanks, distinct count, range, samples |
 | `EVAL_FORMULA` | Evaluate any Excel formula and return its value |
+| `GET_SCHEMA` | Each sheet as a SQL table: columns, types, blanks, samples |
+| `RUN_SQL` | One `SELECT` over the sheets, in an in-memory DuckDB with no file or network access; limited in rows, cells and share of the sheet |
+
+How well the chat answers is scored by a small fixed set in [`evals/`](evals/README.md).
 
 All actions and query tools support `sheetIndex` / `sheetName` for multi-sheet files.
 
