@@ -166,3 +166,10 @@ export async function getHealth(sessionId) {
   if (!res.ok) throw new Error(await readErrorMessage(res, `Could not check the sheet: ${res.status}`));
   return res.json(); // [{sheet, column, problem, count, instruction}]
 }
+
+// The cells that differ between two revisions.
+export async function getDiff(sessionId, from, to) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/diff?from=${from}&to=${to}`);
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not compare: ${res.status}`));
+  return res.json();
+}

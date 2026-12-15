@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import HealthPanel from './HealthPanel';
+import ChangesList from './ChangesList';
 import RecipesPanel from './RecipesPanel';
 import SaveRecipe from './SaveRecipe';
 import Button from './components/Button.jsx';
@@ -721,6 +722,9 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 </button>
               </div>
             </div>
+            {!runUndone && runRevision != null && (
+              <ChangesList sessionId={chatSessionId} from={runRevision - 1} to={runRevision} />
+            )}
 
             {editsError && (
               <div style={{ marginTop: -16, marginBottom: 22, fontSize: 11.5, color: 'var(--del)' }}>
