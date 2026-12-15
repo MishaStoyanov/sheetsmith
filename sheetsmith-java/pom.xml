@@ -20,7 +20,7 @@
         <apache-poi.version>5.5.1</apache-poi.version>
         <spring-ai.version>2.0.1</spring-ai.version>
         <duckdb.version>2.0.1.0</duckdb.version>
-        <llm-profiles.version>0.1.0-SNAPSHOT</llm-profiles.version>
+        <llm-profiles.version>0.1.0</llm-profiles.version>
         <lombok.version>1.18.38</lombok.version>
     </properties>
 
