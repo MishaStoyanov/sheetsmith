@@ -124,7 +124,7 @@ class JobServiceSessionTest {
         when(actionRegistry.describe(anyString(), any(), any(StepTense.class))).thenReturn("Add a sheet");
 
         ExcelAutomationService automationService = mock(ExcelAutomationService.class);
-        when(automationService.applyChanges(anyString(), anyString(), any(), any()))
+        when(automationService.applyChanges(anyString(), anyString(), any(), any(), any()))
                 .thenAnswer(call -> failFirstAttempt.getAndSet(false)
                         ? List.of(ActionResult.failure(call.getArgument(3), "ADD_SHEET", 0, "sheet already exists"))
                         : applySheet(call.getArgument(0), call.getArgument(1), call.getArgument(3)));

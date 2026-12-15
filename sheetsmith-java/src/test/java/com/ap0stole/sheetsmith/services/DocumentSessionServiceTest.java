@@ -78,6 +78,20 @@ class DocumentSessionServiceTest {
     }
 
     @Test
+    @DisplayName("answers from before the access changed are not replayed to the model")
+    void historyStartsAgainWhenAccessChanges() throws Exception {
+        DocumentSession session = openSession();
+        var before = com.ap0stole.sheetsmith.domain.entity.ChatMessage.of(session, ChatRole.ASSISTANT, "Ann earns 5500");
+        var after = com.ap0stole.sheetsmith.domain.entity.ChatMessage.of(session, ChatRole.USER, "and Bob?");
+        before.setCreatedAt(java.time.LocalDateTime.of(2026, 1, 1, 10, 0));
+        session.setAccessChangedAt(java.time.LocalDateTime.of(2026, 1, 1, 11, 0));
+        after.setCreatedAt(java.time.LocalDateTime.of(2026, 1, 1, 11, 0));
+        when(messageRepository.findBySessionIdOrderByIdAsc(session.getId())).thenReturn(List.of(before, after));
+
+        assertThat(service.recentHistoryPrompt(session.getId(), 12)).isEqualTo("User: and Bob?");
+    }
+
+    @Test
     @DisplayName("a new session starts from a copy, leaving the upload untouched")
     void createsWorkingCopy() throws Exception {
         DocumentSessionDto dto = service.create(upload("sales.xlsx"));

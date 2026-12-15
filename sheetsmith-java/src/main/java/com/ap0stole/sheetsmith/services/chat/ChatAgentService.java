@@ -12,6 +12,7 @@ import com.ap0stole.sheetsmith.domain.entity.ChatMessage;
 import com.ap0stole.sheetsmith.domain.entity.DocumentSession;
 import com.ap0stole.sheetsmith.domain.entity.ChatStep;
 import com.ap0stole.sheetsmith.domain.enums.ChatRole;
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
 import com.ap0stole.sheetsmith.domain.exception.ApiException;
 import com.ap0stole.sheetsmith.domain.exception.ErrorCode;
 import com.ap0stole.sheetsmith.domain.entity.User;
@@ -23,6 +24,8 @@ import com.ap0stole.sheetsmith.services.UsageRecorder;
 import com.ap0stole.sheetsmith.llm.ChatLlmService;
 import com.ap0stole.sheetsmith.services.DocumentSessionService;
 import com.ap0stole.sheetsmith.services.SessionLockRegistry;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import com.ap0stole.sheetsmith.services.excel.FormulaErrorScanner;
 import com.ap0stole.sheetsmith.services.excel.FormulaErrorScanner.CellError;
 import tools.jackson.databind.ObjectMapper;
@@ -110,18 +113,20 @@ public class ChatAgentService {
         String history = sessionService.recentHistoryPrompt(sessionId, chatConfig.getHistoryMessages());
         sessionService.note(session, ChatRole.USER, text, null);
 
+        AccessPolicy policy = session.accessPolicy();
+
         // Most turns are questions, so the model starts with the compact action index and only
         // gets the full editing rules if it actually reaches for an action — unless the deployment
         // prefers one stable prompt for the whole turn (see ChatConfig#fullCatalogAlways).
         Turn turn = new Turn(sessionId, text, history, sessionService.tableContext(session),
-                toolRegistry.toolCatalogPrompt(chatConfig.isFullCatalogAlways()), listener,
+                toolRegistry.toolCatalogPrompt(chatConfig.isFullCatalogAlways(), policy.mode()), listener,
                 // Read from the session rather than from the security context: a streamed turn runs
                 // on a virtual thread, where the caller is no longer visible.
-                session.getUser());
+                session.getUser(), policy.mode());
         turn.readOnly = readOnly;
 
         try (FileInputStream in = new FileInputStream(sessionService.currentPath(session).toFile());
-             XSSFWorkbook workbook = new XSSFWorkbook(in)) {
+             XSSFWorkbook workbook = ModelCopy.open(in, policy)) {
 
             String answer = runSteps(turn, workbook, chatConfig.getMaxSteps());
             turn.answer = answer != null ? answer : forceAnswer(turn);
@@ -199,7 +204,7 @@ public class ChatAgentService {
 
     /** Runs the tool the model asked for, and records what it did. */
     private void act(Turn turn, XSSFWorkbook workbook, AgentDecision decision) {
-        ToolInvocation invocation = toolRegistry.invoke(workbook, decision.tool(), decision.args());
+        ToolInvocation invocation = toolRegistry.invoke(workbook, decision.tool(), decision.args(), turn.mode);
         turn.add(invocation, decision.args());
         turn.mutated = turn.mutated || (invocation.mutating() && invocation.success());
         appendTrace(turn, decision, invocation);
@@ -264,7 +269,7 @@ public class ChatAgentService {
         if (chatConfig.isFullCatalogAlways()) {
             return false;
         }
-        turn.catalog = toolRegistry.toolCatalogPrompt(true);
+        turn.catalog = toolRegistry.toolCatalogPrompt(true, turn.mode);
         return true;
     }
 
@@ -405,6 +410,7 @@ public class ChatAgentService {
         private final StringBuilder trace = new StringBuilder();
         private final TurnListener listener;
         private final User owner;
+        private final DataMode mode;
 
         private String catalog;
         private String answer;
@@ -420,7 +426,7 @@ public class ChatAgentService {
         private List<CellError> errorsBefore;
 
         private Turn(String sessionId, String userText, String history, String tableContext,
-                     String catalog, TurnListener listener, User owner) {
+                     String catalog, TurnListener listener, User owner, DataMode mode) {
             this.sessionId = sessionId;
             this.userText = userText;
             this.history = history;
@@ -428,6 +434,7 @@ public class ChatAgentService {
             this.catalog = catalog;
             this.listener = listener;
             this.owner = owner;
+            this.mode = mode;
         }
 
         private void add(ToolInvocation invocation, Map<String, Object> callArgs) {

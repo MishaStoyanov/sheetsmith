@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import AccessPanel from './AccessPanel';
 import HealthPanel from './HealthPanel';
 import ChangesList from './ChangesList';
 import RunFailures, { failureText } from './RunFailures';
@@ -529,6 +530,8 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 </div>
               )}
             </div>
+
+            <AccessPanel key={chatSessionId} sessionId={chatSessionId} revision={revision} />
 
             {stage === 'upload' && (
               <HealthPanel

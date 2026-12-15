@@ -1,6 +1,9 @@
 package com.ap0stole.sheetsmith.services;
 
 import com.ap0stole.sheetsmith.configs.ChatConfig;
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
+import com.ap0stole.sheetsmith.services.excel.access.HiddenCells;
 import lombok.RequiredArgsConstructor;
 import com.ap0stole.sheetsmith.domain.dto.ChartDefinitionDto;
 import com.ap0stole.sheetsmith.domain.dto.ChartSeriesDto;
@@ -53,13 +56,21 @@ public class SchemaExtractorService {
 
     private final ChatConfig chatConfig;
 
+    /** The whole structure, for the screen. */
     public ExcelSchemaDto extract(String filePath) {
+        return extract(filePath, AccessPolicy.OPEN);
+    }
+
+    /** What the model may be told: nothing read out of a hidden column or, below FULL, any data cell. */
+    public ExcelSchemaDto extract(String filePath, AccessPolicy policy) {
         try (FileInputStream fis = new FileInputStream(filePath);
              XSSFWorkbook workbook = new XSSFWorkbook(fis)) {
 
+            HiddenCells hidden = HiddenCells.in(workbook, policy);
+            boolean labels = chatConfig.isEnabled() && policy.mode() == DataMode.FULL;
             List<SheetSchemaDto> sheets = new ArrayList<>();
             for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
-                SheetSchemaDto schema = extractSheet(workbook.getSheetAt(i));
+                SheetSchemaDto schema = extractSheet(workbook.getSheetAt(i), i, hidden, labels);
                 if (schema != null) sheets.add(schema);
             }
 
@@ -78,7 +89,7 @@ public class SchemaExtractorService {
         }
     }
 
-    private SheetSchemaDto extractSheet(XSSFSheet sheet) {
+    private SheetSchemaDto extractSheet(XSSFSheet sheet, int index, HiddenCells hidden, boolean labels) {
         int firstRowIdx = sheet.getFirstRowNum();
         XSSFRow headerRow = null;
 
@@ -109,7 +120,13 @@ public class SchemaExtractorService {
             Cell header = headerRow.getCell(i);
             String name = header == null ? "" : header.toString().trim();
             String label = name.isEmpty() ? "(unnamed column " + CellReference.convertNumToColString(i) + ")" : name;
-            columns.add(new SheetSchemaDto.ColumnSchema(label, columnType(sheet, i, firstRowIdx + 1, lastRowIdx)));
+            String type = columnType(sheet, i, firstRowIdx + 1, lastRowIdx);
+            if (hidden.hidesColumn(index, i)) {
+                // On a closed sheet the title row may not be a title row any more.
+                label = hidden.closed(index) ? "(column " + CellReference.convertNumToColString(i) + ")" : label;
+                type += ", values hidden from you";
+            }
+            columns.add(new SheetSchemaDto.ColumnSchema(label, type));
         }
 
         return SheetSchemaDto.builder()
@@ -117,7 +134,7 @@ public class SchemaExtractorService {
                 .headerRange(headerRange)
                 .dataRange(dataRange)
                 .columns(columns)
-                .existingFormulas(extractFormulas(sheet))
+                .existingFormulas(extractFormulas(sheet, index, hidden, labels))
                 .build();
     }
 
@@ -172,14 +189,17 @@ public class SchemaExtractorService {
      * Lists every formula cell in the sheet so follow-up prompts (round 2+) know what a
      * previous edit already added, and can CLEAR_CELLS it instead of leaving a duplicate.
      */
-    private List<String> extractFormulas(XSSFSheet sheet) {
+    private List<String> extractFormulas(XSSFSheet sheet, int index, HiddenCells hidden, boolean labels) {
         List<String> formulas = new ArrayList<>();
         for (Row row : sheet) {
             for (Cell cell : row) {
                 if (cell.getCellType() != CellType.FORMULA) continue;
+                // A formula can carry the figure itself, as in =5000*1.1.
+                if (hidden.hidesColumn(index, cell.getColumnIndex())) continue;
 
                 String ref = new CellReference(cell.getRowIndex(), cell.getColumnIndex()).formatAsString();
-                String label = adjacentLabel(row, cell.getColumnIndex());
+                boolean labelled = labels && !hidden.hidesColumn(index, cell.getColumnIndex() - 1);
+                String label = labelled ? adjacentLabel(row, cell.getColumnIndex()) : null;
                 String entry = ref + " = " + cell.getCellFormula();
                 if (label != null) entry += " (label: \"" + label + "\")";
                 formulas.add(entry);
@@ -199,7 +219,6 @@ public class SchemaExtractorService {
      * their formulas alone.
      */
     private String adjacentLabel(Row row, int columnIndex) {
-        if (!chatConfig.isEnabled()) return null;
         if (columnIndex <= 0) return null;
         Cell left = row.getCell(columnIndex - 1);
         if (left == null || left.getCellType() != CellType.STRING) return null;

@@ -1,5 +1,7 @@
 package com.ap0stole.sheetsmith.services.excel;
 
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
+import com.ap0stole.sheetsmith.services.excel.access.CopyGuard;
 import com.ap0stole.sheetsmith.domain.entity.ActionResult;
 import com.ap0stole.sheetsmith.domain.entity.JobRecord;
 import com.ap0stole.sheetsmith.requests.ActionStep;
@@ -24,7 +26,7 @@ public class ExcelAutomationService {
     }
 
     public List<ActionResult> applyChanges(String inputPath, String outputPath,
-                                           AutomationRequest request, JobRecord job) {
+                                           AutomationRequest request, JobRecord job, AccessPolicy policy) {
         List<ActionResult> results = new ArrayList<>();
 
         if (request.getActions() == null || request.getActions().isEmpty()) {
@@ -37,7 +39,7 @@ public class ExcelAutomationService {
 
             int order = 0;
             for (ActionStep action : request.getActions()) {
-                results.add(processAction(workbook, action, job, order++));
+                results.add(processAction(workbook, action, job, order++, policy));
             }
 
             try (FileOutputStream fos = new FileOutputStream(outputPath)) {
@@ -53,7 +55,8 @@ public class ExcelAutomationService {
         return results;
     }
 
-    private ActionResult processAction(XSSFWorkbook workbook, ActionStep action, JobRecord job, int order) {
+    private ActionResult processAction(XSSFWorkbook workbook, ActionStep action, JobRecord job, int order,
+                                       AccessPolicy policy) {
         if (action.getType() == null) {
             return ActionResult.failure(job, "UNKNOWN", order, "Action type is null");
         }
@@ -68,6 +71,7 @@ public class ExcelAutomationService {
 
         String description = actionRegistry.describe(type, action.getProperties());
         try {
+            CopyGuard.check(workbook, policy, type, action.getProperties());
             String detail = handler.execute(workbook, action.getProperties());
             log.info("Action {} executed successfully (order={})", type, order);
             return ActionResult.success(job, type, order, withDetail(description, detail));

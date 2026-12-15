@@ -1,6 +1,8 @@
 package com.ap0stole.sheetsmith.services;
 
 import com.ap0stole.sheetsmith.services.excel.RevisionDiff;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.configs.FileStorageConfig;
 import com.ap0stole.sheetsmith.domain.dto.ExcelSchemaDto;
@@ -318,6 +320,8 @@ public class DocumentSessionService {
     public String recentHistoryPrompt(String sessionId, int limit) {
         List<ChatMessage> messages = messageRepository.findBySessionIdOrderByIdAsc(sessionId);
         return messages.stream()
+                .filter(m -> m.getSession() == null || m.getSession().getAccessChangedAt() == null
+                        || !m.getCreatedAt().isBefore(m.getSession().getAccessChangedAt()))
                 .filter(m -> m.getContent() != null && !m.getContent().isBlank())
                 .skip(Math.max(0, messages.size() - limit))
                 .map(m -> switch (m.getRole()) {
@@ -330,8 +334,21 @@ public class DocumentSessionService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /** The document as the model is told about it, in the chat and in the improve flow alike. */
     public String tableContext(DocumentSession session) {
-        return schema(session).toPromptString();
+        AccessPolicy policy = session.accessPolicy();
+        String context = schemaCache.get(session.getId(), session.getCurrentRevision(),
+                currentPath(session).toString(), policy).toPromptString();
+        String limits = switch (policy.mode()) {
+            case FULL -> "";
+            case TOTALS -> "\n\nThe person allows you totals of this document only, never single values.";
+            case STRUCTURE -> "\n\nThe person allows you the structure of this document only, no values at all.";
+        };
+        if (!policy.hidden().isEmpty()) {
+            limits += "\n\nValues hidden from you read as " + ModelCopy.WITHHELD
+                    + ". You may still propose steps on those columns. Never guess what they hold.";
+        }
+        return context + limits;
     }
 
     /**

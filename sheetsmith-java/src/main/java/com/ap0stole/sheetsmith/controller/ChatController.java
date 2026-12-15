@@ -1,5 +1,8 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.domain.dto.DataAccessDto;
+import com.ap0stole.sheetsmith.domain.dto.DataAccessRequest;
+import com.ap0stole.sheetsmith.services.DataAccessService;
 import com.ap0stole.sheetsmith.services.excel.RevisionDiff;
 import com.ap0stole.sheetsmith.services.excel.query.HealthCheck;
 import com.ap0stole.sheetsmith.domain.dto.DocumentSessionDto;
@@ -53,6 +56,7 @@ public class ChatController {
 
     private final DocumentSessionService sessionService;
     private final ManualEditService manualEditService;
+    private final DataAccessService dataAccess;
 
     @PreAuthorize("@authz.signedIn()")
     @Operation(summary = "Open a document",
@@ -98,6 +102,24 @@ public class ChatController {
     @GetMapping("/{sessionId}/health")
     public ResponseEntity<List<HealthCheck.Finding>> health(@PathVariable String sessionId) {
         return ResponseEntity.ok(sessionService.health(sessionId));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "What the AI may read of the document")
+    @GetMapping("/{sessionId}/access")
+    public ResponseEntity<DataAccessDto> access(@PathVariable String sessionId) {
+        return ResponseEntity.ok(dataAccess.get(sessionId));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Change what the AI may read of the document",
+            description = "Replaces the whole choice: the mode and the hidden columns. Applies from the next question; earlier answers are no longer shown to the model.")
+    @ApiResponse(responseCode = "400", description = "A hidden sheet or column is not in the document.",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @PutMapping("/{sessionId}/access")
+    public ResponseEntity<DataAccessDto> changeAccess(@PathVariable String sessionId,
+                                                      @RequestBody @Valid DataAccessRequest request) {
+        return ResponseEntity.ok(dataAccess.update(sessionId, request));
     }
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")

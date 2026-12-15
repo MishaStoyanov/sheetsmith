@@ -77,6 +77,7 @@ class SecurityMatrixTest {
     @BeforeEach
     void seed() throws Exception {
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
+        jdbc.update("delete from chat_messages");
         jdbc.update("delete from document_sessions");
         jdbc.update("delete from model_prices");
         jdbc.update("delete from llm_settings");
@@ -98,6 +99,7 @@ class SecurityMatrixTest {
     @AfterEach
     void tidy() {
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
+        jdbc.update("delete from chat_messages");
         jdbc.update("delete from document_sessions");
         jdbc.update("delete from model_prices");
         jdbc.update("delete from llm_settings");
@@ -106,6 +108,28 @@ class SecurityMatrixTest {
     }
 
     // ── The instance's own configuration ──────────────────────────────────────
+
+    @Test
+    @DisplayName("what the AI may read is kept with the document, and a column that is not there is refused")
+    void accessIsKept() throws Exception {
+        String url = "/api/chat/sessions/" + openSession(asUser) + "/access";
+        var first = json.readTree(mvc.perform(get(url).header("Authorization", asUser)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("sheets").get(0);
+        String sheet = first.get("name").asText();
+        String column = first.get("columns").get(0).get("name").asText();
+
+        mvc.perform(put(url).header("Authorization", asUser).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mode\":\"TOTALS\",\"hidden\":[{\"sheet\":\"" + sheet + "\",\"column\":\"" + column + "\"}]}"))
+                .andExpect(status().isOk());
+        var kept = json.readTree(mvc.perform(get(url).header("Authorization", asUser))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(kept.get("mode").asText()).isEqualTo("TOTALS");
+        assertThat(kept.get("sheets").get(0).get("columns").get(0).get("hidden").asBoolean()).isTrue();
+
+        mvc.perform(put(url).header("Authorization", asUser).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mode\":\"FULL\",\"hidden\":[{\"sheet\":\"" + sheet + "\",\"column\":\"no such\"}]}"))
+                .andExpect(status().isBadRequest());
+    }
 
     @Test
     @DisplayName("the model settings are the superadmin's, in both directions")
@@ -307,6 +331,11 @@ class SecurityMatrixTest {
         mvc.perform(get("/api/chat/sessions/" + sessionId + "/file").header("Authorization", asPeer))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/chat/sessions/" + sessionId + "/health").header("Authorization", asPeer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/chat/sessions/" + sessionId + "/access").header("Authorization", asPeer))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/chat/sessions/" + sessionId + "/access").header("Authorization", asPeer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"mode\":\"FULL\",\"hidden\":[]}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/chat/sessions/" + sessionId + "/diff?from=0&to=0").header("Authorization", asPeer))
                 .andExpect(status().isForbidden());

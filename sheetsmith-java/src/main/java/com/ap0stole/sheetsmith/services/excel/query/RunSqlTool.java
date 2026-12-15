@@ -13,8 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One read-only SQL query over the sheets. The copy it runs on is rebuilt for every call, so it
- * always shows what the turn has done to the workbook so far.
+ * One read-only SQL query over the sheets, as the turn has left them so far.
  */
 @Component
 @ConditionalOnChatEnabled
@@ -46,7 +45,7 @@ public class RunSqlTool implements QueryTool {
     @Override
     public QueryResult execute(XSSFWorkbook workbook, Map<String, Object> properties) throws IOException {
         String sql = QuerySupport.propString(properties, "sql");
-        List<SheetTables.Table> tables = SheetTables.read(workbook);
+        List<SheetTables.Table> tables = TurnTables.of(workbook);
         try (SqlMirror mirror = SqlMirror.of(tables)) {
             SqlMirror.Result result = mirror.query(sql, chatConfig.getMaxRows(), cellBudget(tables));
             String summary = "%d row(s)%s".formatted(result.rows().size(),
@@ -54,7 +53,9 @@ public class RunSqlTool implements QueryTool {
             return new QueryResult(summary, result);
         } catch (SQLException e) {
             // DuckDB's own message names the wrong column or type, which is what the model needs to retry.
-            throw new IOException(e.getMessage(), e);
+            List<String> hidden = tables.stream().flatMap(t -> t.hidden().stream()).toList();
+            throw new IOException(hidden.isEmpty() ? e.getMessage()
+                    : e.getMessage() + "\nHidden from the AI, so not there to query: " + String.join(", ", hidden), e);
         }
     }
 

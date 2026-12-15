@@ -128,13 +128,13 @@ class SessionWriterConcurrencyTest {
 
         // Both writers dawdle inside their critical section, so an unsynchronised pair would overlap.
         ExcelAutomationService automationService = mock(ExcelAutomationService.class);
-        when(automationService.applyChanges(anyString(), anyString(), any(), any()))
+        when(automationService.applyChanges(anyString(), anyString(), any(), any(), any()))
                 .thenAnswer(call -> jobEdit(call.getArgument(0), call.getArgument(1), call.getArgument(3)));
 
         ChatToolRegistry toolRegistry = mock(ChatToolRegistry.class);
-        when(toolRegistry.toolCatalogPrompt(anyBoolean())).thenReturn("TOOLS");
+        when(toolRegistry.toolCatalogPrompt(anyBoolean(), any())).thenReturn("TOOLS");
         when(toolRegistry.isMutating(anyString())).thenReturn(true);
-        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any())).thenAnswer(call -> chatEdit(call.getArgument(0)));
+        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any(), any())).thenAnswer(call -> chatEdit(call.getArgument(0)));
 
         ChatLlmService chatLlmService = mock(ChatLlmService.class);
         ChatCall edit = new ChatCall(AgentDecision.toolCall("ADD_FORMULA", Map.of("range", "C1")), TokenUsage.NONE, LlmEngine.UNKNOWN);

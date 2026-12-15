@@ -1,13 +1,16 @@
 package com.ap0stole.sheetsmith.services.chat;
 
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
 import com.ap0stole.sheetsmith.llm.ActionCatalog;
 import com.ap0stole.sheetsmith.llm.ActionCatalogPrompt;
 import com.ap0stole.sheetsmith.services.excel.ActionHandler;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
 import com.ap0stole.sheetsmith.services.excel.ActionRegistry;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import com.ap0stole.sheetsmith.services.excel.query.QueryResult;
 import com.ap0stole.sheetsmith.services.excel.query.QueryTool;
+import com.ap0stole.sheetsmith.services.excel.query.TurnTables;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -52,13 +55,19 @@ public class ChatToolRegistry {
         return actionRegistry.find(tool) != null;
     }
 
-    public ToolInvocation invoke(XSSFWorkbook workbook, String tool, Map<String, Object> args) {
+    public ToolInvocation invoke(XSSFWorkbook workbook, String tool, Map<String, Object> args, DataMode mode) {
         String key = normalize(tool);
         Map<String, Object> safeArgs = args == null ? Map.of() : args;
 
         QueryTool query = queryTools.get(key);
         if (query != null) {
-            return runQuery(workbook, query, safeArgs);
+            if (!query.allowedIn(mode)) {
+                return ToolInvocation.failed(key, false, query.describe(safeArgs, StepTense.IMPERATIVE),
+                        mode == DataMode.TOTALS
+                                ? "The AI may only use totals of this document. Use AGGREGATE, or say it is not allowed."
+                                : "The AI may not read values of this document, only its structure. Say it is not allowed.");
+            }
+            return runQuery(workbook, query, safeArgs, mode);
         }
 
         ActionHandler action = actionRegistry.find(key);
@@ -84,8 +93,9 @@ public class ChatToolRegistry {
      *
      * @param fullActionRules false for the compact action index — most chat turns are questions and
      *                        never need the detailed editing rules, which are the bulk of the prompt
+     * @param mode            tools this document's mode does not allow are left out
      */
-    public String toolCatalogPrompt(boolean fullActionRules) {
+    public String toolCatalogPrompt(boolean fullActionRules, DataMode mode) {
         StringBuilder sb = new StringBuilder();
         sb.append("ACTION TOOLS — these CHANGE the sheet:\n\n");
         if (fullActionRules) {
@@ -99,14 +109,16 @@ public class ChatToolRegistry {
 
         int index = actionRegistry.size();
         for (QueryTool tool : queryTools.values()) {
+            if (!tool.allowedIn(mode)) continue;
             sb.append(++index).append(". ").append(tool.promptSpec().strip()).append("\n\n");
         }
         return sb.toString().strip();
     }
 
-    private ToolInvocation runQuery(XSSFWorkbook workbook, QueryTool tool, Map<String, Object> args) {
+    private ToolInvocation runQuery(XSSFWorkbook workbook, QueryTool tool, Map<String, Object> args,
+                                    DataMode mode) {
         try {
-            QueryResult result = tool.execute(workbook, args);
+            QueryResult result = tool.execute(workbook, args, mode);
             return ToolInvocation.ok(tool.getType(), false, tool.describe(args), result.summary(), result.data());
         } catch (Exception e) {
             log.warn("Query tool {} failed: {}", tool.getType(), e.getMessage());
@@ -120,6 +132,7 @@ public class ChatToolRegistry {
         try {
             // An action that only partly succeeded says so here; the model has to see that in its
             // trace, or it will answer "done" over a column it converted half of.
+            ModelCopy.checkStep(workbook, action.getType(), args);
             String detail = action.execute(workbook, args);
             boolean hasDetail = detail != null && !detail.isBlank();
             // "applied" is what tells the model the step is done; anything that sounds like it is
@@ -131,6 +144,8 @@ public class ChatToolRegistry {
         } catch (Exception e) {
             log.warn("Action {} failed in chat: {}", action.getType(), e.getMessage());
             return ToolInvocation.failed(action.getType(), true, description, errorText(e));
+        } finally {
+            TurnTables.changed(workbook);
         }
     }
 

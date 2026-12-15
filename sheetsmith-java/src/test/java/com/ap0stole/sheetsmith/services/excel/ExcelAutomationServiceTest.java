@@ -40,7 +40,8 @@ class ExcelAutomationServiceTest {
         plan.setActions(List.of(step));
 
         List<ActionResult> results = new ExcelAutomationService(registry)
-                .applyChanges(input.toString(), dir.resolve("out.xlsx").toString(), plan, new JobRecord());
+                .applyChanges(input.toString(), dir.resolve("out.xlsx").toString(), plan, new JobRecord(),
+                        com.ap0stole.sheetsmith.services.excel.access.AccessPolicy.OPEN);
 
         assertThat(results).singleElement()
                 .extracting(ActionResult::getDescription).isEqualTo("Break it");

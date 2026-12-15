@@ -78,7 +78,7 @@ class ChatAgentServiceTest {
             message.setRevisionAfter(call.getArgument(3));
             return message;
         });
-        when(toolRegistry.toolCatalogPrompt(anyBoolean())).thenReturn("TOOLS");
+        when(toolRegistry.toolCatalogPrompt(anyBoolean(), any())).thenReturn("TOOLS");
         when(chatLlmService.renderResult(any())).thenReturn("{\"value\":1240}");
 
         com.ap0stole.sheetsmith.services.JobService jobService = mock(com.ap0stole.sheetsmith.services.JobService.class);
@@ -101,7 +101,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("AGGREGATE", Map.of("range", "A2:B4"))))
                 .thenReturn(call(AgentDecision.answer("Widget A sold most — 1240.")));
-        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any()))
+        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("AGGREGATE", false,
                         "Summed column B over A2:B4", "1240", Map.of("value", 1240)));
 
@@ -127,7 +127,7 @@ class ChatAgentServiceTest {
                 .thenReturn(sort)                                  // chosen from the compact index
                 .thenReturn(sort)                                  // restated with the full rules
                 .thenReturn(call(AgentDecision.answer("Sorted by revenue.")));
-        when(toolRegistry.invoke(any(), eq("SORT_DATA"), any()))
+        when(toolRegistry.invoke(any(), eq("SORT_DATA"), any(), any()))
                 .thenReturn(ToolInvocation.ok("SORT_DATA", true,
                         "Sorted A2:B4 by column B, highest first", "applied", "applied"));
 
@@ -154,7 +154,7 @@ class ChatAgentServiceTest {
         assertThat(turn.mutated()).isFalse();
         assertThat(turn.message().content()).isEqualTo("Column B is unsorted and has 2 blanks.");
         assertThat(turn.message().steps()).isEmpty();
-        verify(toolRegistry, never()).invoke(any(), eq("SORT_DATA"), any());
+        verify(toolRegistry, never()).invoke(any(), eq("SORT_DATA"), any(), any());
         verify(sessionService, never()).commitRevision(any(), any());
     }
 
@@ -164,13 +164,13 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("AGGREGATE", Map.of("range", "A2:B4"))))
                 .thenReturn(call(AgentDecision.answer("1240.")));
-        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any()))
+        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("AGGREGATE", false, "Summed column B", "1240", Map.of()));
 
         agent.send(SESSION_ID, "what is the total?");
 
-        verify(toolRegistry).toolCatalogPrompt(false);
-        verify(toolRegistry, never()).toolCatalogPrompt(true);
+        verify(toolRegistry).toolCatalogPrompt(eq(false), any());
+        verify(toolRegistry, never()).toolCatalogPrompt(eq(true), any());
     }
 
     @Test
@@ -183,13 +183,13 @@ class ChatAgentServiceTest {
                 .thenReturn(clear)   // restated with the full rules
                 .thenReturn(clear)   // a second action needs no further upgrade
                 .thenReturn(call(AgentDecision.answer("Cleared.")));
-        when(toolRegistry.invoke(any(), eq("CLEAR_CELLS"), any()))
+        when(toolRegistry.invoke(any(), eq("CLEAR_CELLS"), any(), any()))
                 .thenReturn(ToolInvocation.ok("CLEAR_CELLS", true, "Cleared B12", "applied", "applied"));
 
         ChatTurnDto turn = agent.send(SESSION_ID, "clear B12 and B13");
 
         assertThat(turn.message().steps()).hasSize(2);
-        verify(toolRegistry, times(1)).toolCatalogPrompt(true);
+        verify(toolRegistry, times(1)).toolCatalogPrompt(eq(true), any());
     }
 
     @Test
@@ -201,7 +201,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(sort)                                  // the rules were already in front of it
                 .thenReturn(call(AgentDecision.answer("Sorted by revenue.")));
-        when(toolRegistry.invoke(any(), eq("SORT_DATA"), any()))
+        when(toolRegistry.invoke(any(), eq("SORT_DATA"), any(), any()))
                 .thenReturn(ToolInvocation.ok("SORT_DATA", true,
                         "Sorted A2:B4 by column B, highest first", "applied", "applied"));
 
@@ -211,8 +211,8 @@ class ChatAgentServiceTest {
         assertThat(turn.message().steps()).hasSize(1);
         // Two calls rather than the three the escalating path needs for the same work.
         verify(chatLlmService, times(2)).decide(any(), any(), any(), any(), any(), eq(false));
-        verify(toolRegistry).toolCatalogPrompt(true);
-        verify(toolRegistry, never()).toolCatalogPrompt(false);
+        verify(toolRegistry).toolCatalogPrompt(eq(true), any());
+        verify(toolRegistry, never()).toolCatalogPrompt(eq(false), any());
     }
 
     @Test
@@ -226,7 +226,7 @@ class ChatAgentServiceTest {
                 .thenReturn(call(AgentDecision.answer("Added the margin column.")))
                 .thenReturn(formula)                                        // the repair attempt
                 .thenReturn(call(AgentDecision.answer("Repaired.")));
-        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any()))
+        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any(), any()))
                 .thenReturn(ToolInvocation.ok("ADD_FORMULA", true,
                         "Wrote =A2/B2 into C2:C4", "applied", "applied"));
         when(errorScanner.scan(any())).thenReturn(List.of(), List.of(DIV_ZERO), List.of());
@@ -248,7 +248,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("READ_RANGE", Map.of("range", "A1:ZZ9999"))))
                 .thenReturn(call(AgentDecision.answer("That range is too big to read at once.")));
-        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any()))
+        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any(), any()))
                 .thenReturn(ToolInvocation.failed("READ_RANGE", false,
                         "Read A1:ZZ9999", "Range covers 6759324 cells, limit is 300"));
 
@@ -271,7 +271,7 @@ class ChatAgentServiceTest {
 
         assertThat(turn.message().content()).isEqualTo("Here you go.");
         assertThat(turn.message().steps()).isEmpty();
-        verify(toolRegistry, never()).invoke(any(), any(), any());
+        verify(toolRegistry, never()).invoke(any(), any(), any(), any());
     }
 
     @Test
@@ -282,7 +282,7 @@ class ChatAgentServiceTest {
                 .thenReturn(call(AgentDecision.toolCall("READ_RANGE", Map.of("range", "A1:B2"))));
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(true)))
                 .thenReturn(call(AgentDecision.answer("Best I can say is 1240.")));
-        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any()))
+        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("READ_RANGE", false, "Read A1:B2", "2 rows", Map.of()));
 
         ChatTurnDto turn = agent.send(SESSION_ID, "keep looking");
@@ -337,7 +337,7 @@ class ChatAgentServiceTest {
         assertThat(turn.message().content()).isEqualTo(ChatAgentService.NOT_APPLIED + "• Do ADD_FORMULA");
         assertThat(turn.message().steps()).hasSize(1);
         verify(errorScanner, times(2)).scan(any());   // the baseline and the check, never a third
-        verify(toolRegistry, times(1)).invoke(any(), eq("ADD_FORMULA"), any());   // no repair pass
+        verify(toolRegistry, times(1)).invoke(any(), eq("ADD_FORMULA"), any(), any());   // no repair pass
     }
 
     @Test
@@ -378,7 +378,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("AGGREGATE", Map.of("range", "A2:B4"))))
                 .thenReturn(call(AgentDecision.answer("1240.")));
-        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any()))
+        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("AGGREGATE", false, "Summed column B", "1240", Map.of()));
 
         agent.send(SESSION_ID, "what is the total?");
@@ -395,9 +395,9 @@ class ChatAgentServiceTest {
                 .thenReturn(call(AgentDecision.toolCall("READ_RANGE", Map.of("range", "A1:B4"))))
                 .thenReturn(call(AgentDecision.toolCall("AGGREGATE", Map.of("range", "B2:B4"))))
                 .thenReturn(call(AgentDecision.answer("1240 in total.")));
-        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any()))
+        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("READ_RANGE", false, "Read A1:B4", "4 rows", Map.of()));
-        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any()))
+        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("AGGREGATE", false, "Summed column B", "1240", Map.of()));
 
         StepRecorder heard = new StepRecorder();
@@ -417,7 +417,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("READ_RANGE", Map.of("range", "A1:ZZ9999"))))
                 .thenReturn(call(AgentDecision.answer("That range is too big to read at once.")));
-        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any()))
+        when(toolRegistry.invoke(any(), eq("READ_RANGE"), any(), any()))
                 .thenReturn(ToolInvocation.failed("READ_RANGE", false,
                         "Read A1:ZZ9999", "Range covers 6759324 cells, limit is 300"));
 
@@ -456,7 +456,7 @@ class ChatAgentServiceTest {
         when(chatLlmService.decide(any(), any(), any(), any(), any(), eq(false)))
                 .thenReturn(call(AgentDecision.toolCall("AGGREGATE", Map.of("range", "A2:B4"))))
                 .thenReturn(call(AgentDecision.answer("1240.")));
-        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any()))
+        when(toolRegistry.invoke(any(), eq("AGGREGATE"), any(), any()))
                 .thenReturn(ToolInvocation.ok("AGGREGATE", false, "Summed column B", "1240", Map.of()));
 
         ChatTurnDto turn = agent.send(SESSION_ID, "what is the total?", (invocation, order) -> {
@@ -494,7 +494,7 @@ class ChatAgentServiceTest {
                 .thenReturn(call(AgentDecision.answer("Added the margin column.")))
                 .thenReturn(formula)                                        // the repair attempt
                 .thenReturn(call(AgentDecision.answer("Repaired.")));
-        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any()))
+        when(toolRegistry.invoke(any(), eq("ADD_FORMULA"), any(), any()))
                 .thenReturn(ToolInvocation.ok("ADD_FORMULA", true,
                         "Wrote =A2/B2 into C2:C4", "applied", "applied"));
     }

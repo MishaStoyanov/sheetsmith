@@ -1,5 +1,7 @@
 package com.ap0stole.sheetsmith.services.excel.query;
 
+import com.ap0stole.sheetsmith.services.excel.access.HiddenCells;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -30,9 +33,16 @@ final class SheetTables {
     enum Type { BIGINT, DOUBLE, BOOLEAN, TIMESTAMP, VARCHAR }
 
     record Column(String name, String letter, Type type, int blanks, int textThatIsNumber,
-                  List<Object> samples) {}
+                  List<Object> samples) {
 
-    record Table(String name, List<Column> columns, List<Integer> rowNumbers, List<Object[]> rows) {}
+        Column withoutSamples() {
+            return new Column(name, letter, type, blanks, textThatIsNumber, List.of());
+        }
+    }
+
+    /** @param hidden titles of the columns left out because the model may not read them */
+    record Table(String name, List<Column> columns, List<Integer> rowNumbers, List<Object[]> rows,
+                 List<String> hidden) {}
 
     private SheetTables() {
     }
@@ -40,7 +50,11 @@ final class SheetTables {
     static List<Table> read(XSSFWorkbook workbook) {
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         List<Table> tables = new ArrayList<>();
+        HiddenCells hidden = workbook instanceof ModelCopy copy ? copy.hiddenCells() : null;
         for (Sheet sheet : workbook) {
+            if (hidden != null && hidden.closed(workbook.getSheetIndex(sheet))) {
+                continue;
+            }
             Table table = table(sheet, evaluator);
             if (table != null) {
                 tables.add(table);
@@ -90,7 +104,28 @@ final class SheetTables {
             Object title = QuerySupport.cellValue(sheet, header.getRowNum(), c, evaluator);
             columns.add(column(uniqueName(title, letter, taken), letter, c, rows));
         }
-        return new Table(sheet.getSheetName(), columns, rowNumbers, rows);
+        Table table = new Table(sheet.getSheetName(), columns, rowNumbers, rows, List.of());
+        return sheet.getWorkbook() instanceof ModelCopy ? withoutHidden(table) : table;
+    }
+
+    /** A column with nothing readable in it is left out, so that a query naming it fails instead of lying. */
+    private static Table withoutHidden(Table table) {
+        List<Integer> kept = new ArrayList<>();
+        List<String> hidden = new ArrayList<>();
+        for (int c = 0; c < table.columns().size(); c++) {
+            int column = c;
+            List<Object> values = table.rows().stream().map(row -> row[column]).filter(Objects::nonNull).toList();
+            if (!values.isEmpty() && values.stream().allMatch(ModelCopy.WITHHELD::equals)) {
+                hidden.add(table.columns().get(c).name());
+            } else {
+                kept.add(c);
+            }
+        }
+        if (hidden.isEmpty()) {
+            return table;
+        }
+        return new Table(table.name(), kept.stream().map(table.columns()::get).toList(), table.rowNumbers(),
+                table.rows().stream().map(row -> kept.stream().map(c -> row[c]).toArray()).toList(), hidden);
     }
 
     private static boolean isBlank(Row row, FormulaEvaluator evaluator) {

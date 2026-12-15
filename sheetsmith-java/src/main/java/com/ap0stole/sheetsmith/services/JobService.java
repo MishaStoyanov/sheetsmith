@@ -17,6 +17,7 @@ import com.ap0stole.sheetsmith.repository.JobRepository;
 import com.ap0stole.sheetsmith.repository.UserRepository;
 import com.ap0stole.sheetsmith.requests.ActionStep;
 import com.ap0stole.sheetsmith.requests.AutomationRequest;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
 import com.ap0stole.sheetsmith.services.excel.ActionRegistry;
 import com.ap0stole.sheetsmith.services.excel.ExcelAutomationService;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
@@ -100,9 +101,9 @@ public class JobService {
 
         DocumentSession session = documentSessionService.require(request.sessionId());
 
-        ExcelSchemaDto schema = documentSessionService.schema(session);
         LocalDateTime askedAt = LocalDateTime.now(clock);
-        PlanningResult planned = aiPlanningService.generatePlan(request.instruction(), schema.toPromptString());
+        PlanningResult planned = aiPlanningService.generatePlan(request.instruction(),
+                documentSessionService.tableContext(session));
         AutomationRequest plan = planned.plan();
 
         // Recorded here, with no job to point at, because the money is spent now: a plan the user
@@ -334,7 +335,7 @@ public class JobService {
 
         try {
             JobRecord job = startJob(jobId, inputPath);
-            List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan);
+            List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan, AccessPolicy.OPEN);
             finalizeJob(job, results, resultPath);
         } catch (Exception e) {
             log.error("Job {} failed with exception", jobId, e);
@@ -361,7 +362,8 @@ public class JobService {
                 String resultPath = documentSessionService.nextRevisionPath(session).toString();
 
                 JobRecord job = startJob(jobId, inputPath);
-                List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan);
+                List<ActionResult> results = runPlan(job, inputPath, resultPath, instruction, prePlan,
+                        session.accessPolicy());
                 JobStatus status = finalizeJob(job, results, resultPath);
 
                 // A job that changed nothing must not spend a revision — undo would step over a no-op.
@@ -403,8 +405,8 @@ public class JobService {
      * prePlan != null  →  use the provided (user-filtered) plan directly
      */
     private List<ActionResult> runPlan(JobRecord job, String inputPath, String resultPath,
-                                       String instruction, AutomationRequest prePlan) {
-        ExcelSchemaDto schema = schemaExtractorService.extract(inputPath);
+                                       String instruction, AutomationRequest prePlan, AccessPolicy policy) {
+        ExcelSchemaDto schema = schemaExtractorService.extract(inputPath, policy);
         AutomationRequest plan;
         if (prePlan != null) {
             plan = prePlan;
@@ -418,7 +420,7 @@ public class JobService {
                     planned.usage(), planned.engine(), askedAt);
         }
 
-        List<ActionResult> results = excelAutomationService.applyChanges(inputPath, resultPath, plan, job);
+        List<ActionResult> results = excelAutomationService.applyChanges(inputPath, resultPath, plan, job, policy);
 
         if (shouldRetry(results, plan)) {
             log.info("Job {} triggering retry via fixPlan", job.getId());
@@ -429,7 +431,7 @@ public class JobService {
             recordUsage(job, repaired.usage());
             usageRecorder.improve(job, job.getStartedBy(), instruction,
                     repaired.usage(), repaired.engine(), repairAskedAt);
-            results = excelAutomationService.applyChanges(inputPath, resultPath, repaired.plan(), job);
+            results = excelAutomationService.applyChanges(inputPath, resultPath, repaired.plan(), job, policy);
         }
 
         return results;

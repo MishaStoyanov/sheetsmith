@@ -139,7 +139,7 @@ public class DescribeColumnTool implements QueryTool {
         List<Object> samples = new ArrayList<>();
 
         for (int r = range.getFirstRow(); r <= range.getLastRow(); r++) {
-            Object value = QuerySupport.cellValue(sheet, r, column, evaluator);
+            Object value = QuerySupport.visible(QuerySupport.cellValue(sheet, r, column, evaluator), column);
             if (QuerySupport.isBlank(value)) {
                 blanks++;
                 continue;

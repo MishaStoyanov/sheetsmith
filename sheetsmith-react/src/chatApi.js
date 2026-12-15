@@ -173,3 +173,21 @@ export async function getDiff(sessionId, from, to) {
   if (!res.ok) throw new Error(await readErrorMessage(res, `Could not compare: ${res.status}`));
   return res.json();
 }
+
+// What the AI may read. → { mode, sheets: [{name, closed, columns: [{name, letter, hidden}]}], missing }
+export async function getAccess(sessionId) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/access`);
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not load what the AI can read: ${res.status}`));
+  return res.json();
+}
+
+// hidden: [{ sheet, column }], a null column meaning the whole sheet.
+export async function saveAccess(sessionId, mode, hidden) {
+  const res = await authFetch(`${BASE}/api/chat/sessions/${sessionId}/access`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode, hidden }),
+  });
+  if (!res.ok) throw new Error(await readErrorMessage(res, `Could not save: ${res.status}`));
+  return res.json();
+}

@@ -141,6 +141,43 @@ mvn spring-boot:run
 
 ---
 
+## What the AI may read
+
+Each document has its own setting, above the recipes on the improve screen, or
+`PUT /api/chat/sessions/{id}/access`:
+
+```json
+{ "mode": "TOTALS", "hidden": [{ "sheet": "Staff", "column": "Salary" }, { "sheet": "Rates", "column": null }] }
+```
+
+| Mode | What the model can be given |
+|---|---|
+| `FULL` | what each step returns, within the usual limits |
+| `TOTALS` | `SUM`, `AVG`, `COUNT` and `COUNT_DISTINCT` over at least five values; smaller groups are counted, not shown |
+| `STRUCTURE` | sheet names, column titles, types, ranges and formula text |
+
+A hidden column (`column: null` hides the sheet) is taken out of the copy of the workbook the chat
+works on, below every tool. A formula over it, already in the file or written by the model, reads as
+`#WITHHELD` too. `HiddenColumnLeakTest` puts every query tool on the classpath through this.
+
+What holds:
+
+- no query tool returns a hidden value, or a figure worked out from one;
+- a step that would copy hidden values elsewhere (`GROUP_BY` on the column, `TRANSFORM_COLUMN` into
+  another one) is refused, in the chat and in improve;
+- a hidden column that was renamed closes its whole sheet, and a renamed sheet closes the document,
+  until somebody chooses again;
+- after a change the model no longer gets the earlier conversation, which may repeat what is now hidden.
+
+What does not:
+
+- the model still knows that the column exists, what it is called and how it is stored;
+- values typed into a message or an instruction, or copied by hand into another column, are not recognised;
+- with `TOTALS`, two totals that differ by one row still give that row away by subtraction;
+- anyone who can open the document sees everything. This limits the model, not people.
+
+---
+
 ## Running without the chat
 
 For a deployment where the chat is not wanted and the privacy promise has to be checkable rather
@@ -637,6 +674,8 @@ GET    /api/chat/sessions/{id}            session state (same body as opening on
 GET    /api/chat/sessions/{id}/messages   full history with step chains
 GET    /api/chat/sessions/{id}/file       current working copy (.xlsx)
 POST   /api/chat/sessions/{id}/edits      manual grid edits → one revision (see below)
+GET    /api/chat/sessions/{id}/access     what the AI may read
+PUT    /api/chat/sessions/{id}/access     { "mode": "TOTALS", "hidden": [...] } — replaces the choice
 POST   /api/chat/sessions/{id}/revert     { "revision": 3 } — undo, append-only
 DELETE /api/chat/sessions/{id}
 ```

@@ -2,7 +2,10 @@ package com.ap0stole.sheetsmith.services.excel.query;
 
 import com.ap0stole.sheetsmith.services.excel.CellValues;
 import com.ap0stole.sheetsmith.services.excel.StepTense;
+import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -34,7 +37,39 @@ final class QuerySupport {
 
     /** Raw typed value; formula cells yield their result, never the formula text. */
     static Object cellValue(Cell cell, FormulaEvaluator evaluator) {
+        if (cell != null && cell.getSheet().getWorkbook() instanceof ModelCopy copy
+                && withheld(copy, cell, evaluator)) {
+            return ModelCopy.WITHHELD;
+        }
         return CellValues.of(cell, evaluator);
+    }
+
+    private static boolean withheld(ModelCopy copy, Cell cell, FormulaEvaluator evaluator) {
+        if (cell.getCellType() == CellType.ERROR) {
+            return ModelCopy.isWithheld(copy, cell.getErrorCellValue());
+        }
+        if (cell.getCellType() != CellType.FORMULA) {
+            return false;
+        }
+        try {
+            CellValue value = evaluator.evaluate(cell);
+            return value != null && value.getCellType() == CellType.ERROR
+                    && ModelCopy.isWithheld(copy, value.getErrorValue());
+        } catch (RuntimeException _) {
+            return false;
+        }
+    }
+
+    /**
+     * For a tool that computes or searches: a hidden value has to stop it. Skipped like any other
+     * text it would turn into a sum of 0 or "no rows matched", said with full confidence.
+     */
+    static Object visible(Object value, int column) {
+        if (ModelCopy.WITHHELD.equals(value)) {
+            throw new IllegalArgumentException("Column " + colName(column) + " is hidden from the AI, or is"
+                    + " worked out from a column that is. Say that it is hidden; do not estimate it.");
+        }
+        return value;
     }
 
     static String errorText(int code) {

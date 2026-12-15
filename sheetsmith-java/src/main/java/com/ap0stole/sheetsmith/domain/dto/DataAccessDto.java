@@ -1,0 +1,33 @@
+package com.ap0stole.sheetsmith.domain.dto;
+
+import com.ap0stole.sheetsmith.domain.enums.DataMode;
+import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy.HiddenColumn;
+
+import java.util.List;
+
+/**
+ * What the model may read of a document, against what the document holds now.
+ *
+ * @param mode    how much of the visible data it may be given
+ * @param sheets  every sheet with its titled columns
+ * @param missing hidden columns that are no longer where they were. Until the choice is made again,
+ *                their sheets are closed to the model entirely
+ */
+public record DataAccessDto(DataMode mode, List<SheetAccess> sheets, List<HiddenColumn> missing) {
+
+    /**
+     * @param name    the sheet
+     * @param closed  nothing on it may be read
+     * @param columns the columns that have a title, left to right
+     */
+    public record SheetAccess(String name, boolean closed, List<ColumnAccess> columns) {
+    }
+
+    /**
+     * @param name   the column's title
+     * @param letter where it is now
+     * @param hidden whether its values are kept from the model
+     */
+    public record ColumnAccess(String name, String letter, boolean hidden) {
+    }
+}
