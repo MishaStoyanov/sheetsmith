@@ -44,8 +44,8 @@ class AuthConfigTest {
     @Test
     @DisplayName("the UI is told, because it cannot guess whether to offer a login")
     void capabilitiesCarryTheFlag() {
-        assertThat(CapabilitiesDto.of(true, true).authEnabled()).isTrue();
-        assertThat(CapabilitiesDto.of(true, false).authEnabled()).isFalse();
+        assertThat(CapabilitiesDto.of(true, true, false).authEnabled()).isTrue();
+        assertThat(CapabilitiesDto.of(true, false, false).authEnabled()).isFalse();
     }
 
     @Test
@@ -54,7 +54,7 @@ class AuthConfigTest {
         // Two separate promises: one about who may drive the instance, one about what leaves it.
         // A privacy-conscious deployment must be able to add a login without quietly re-enabling
         // the chat, and vice versa.
-        CapabilitiesDto locked = CapabilitiesDto.of(false, true);
+        CapabilitiesDto locked = CapabilitiesDto.of(false, true, false);
 
         assertThat(locked.authEnabled()).isTrue();
         assertThat(locked.chatEnabled()).isFalse();

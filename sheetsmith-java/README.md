@@ -167,7 +167,7 @@ Dates have to be equal: there is no "within three days" yet.
 ## What the AI may read
 
 **How much** is one answer for the whole instance: Settings → AI access, or
-`PUT /api/settings/data-access` with `{ "mode": "TOTALS" }`. Administrators and the superadmin set it;
+`PUT /api/settings/data-access` with `{ "mode": "TOTALS", "hidePersonalData": true }`. Administrators and the superadmin set it;
 it holds from the next question, in open documents too.
 
 | Mode | What the model can be given |
@@ -187,6 +187,11 @@ A hidden column (`column: null` hides the sheet) is taken out of the copy of the
 works on, below every tool. A formula over it, already in the file or written by the model, reads as
 `#WITHHELD` too. `HiddenColumnLeakTest` puts every query tool on the classpath through this.
 
+**Personal data.** With `hidePersonalData` on (the default) and a cloud model chosen, columns that hold
+emails, phones, IBANs or card numbers, and those titled as document numbers, birth dates or salaries,
+are hidden the same way. They are looked for again in every revision. Switching from a local model to a
+cloud one also cuts off the earlier conversation.
+
 What holds:
 
 - no query tool returns a hidden value, or a figure worked out from one;
@@ -200,6 +205,7 @@ What holds:
 What does not:
 
 - the model still knows that the column exists, what it is called and how it is stored;
+- names, postal addresses and whatever else has no recognisable shape are not found as personal data;
 - values typed into a message or an instruction, or copied by hand into another column, are not recognised;
 - with `TOTALS`, two totals that differ by one row still give that row away by subtraction;
 - anyone who can open the document sees everything. This limits the model, not people.

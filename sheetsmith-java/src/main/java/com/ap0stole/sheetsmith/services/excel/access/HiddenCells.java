@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services.excel.access;
 
+import org.apache.poi.ss.util.CellReference;
 import com.ap0stole.sheetsmith.services.excel.CellValues;
 import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy.HiddenColumn;
 import org.apache.poi.ss.formula.FormulaParser;
@@ -75,6 +76,14 @@ public final class HiddenCells {
                     found = true;
                 }
             }
+        }
+        if (!found && header != null && hidden.column().matches("\\(column [A-Z]{1,3}\\)")) {
+            // No title to go by. Only used for what is worked out anew on each revision: a letter
+            // that was saved would point at the neighbour after one inserted column.
+            String letter = hidden.column().replaceAll("\\(column |\\)", "");
+            columns.computeIfAbsent(sheetIndex, i -> new HashSet<>()).add(CellReference.convertColStringToIndex(letter));
+            headerRows.put(sheetIndex, header.getRowNum());
+            found = true;
         }
         if (!found) {
             missing.add(hidden);

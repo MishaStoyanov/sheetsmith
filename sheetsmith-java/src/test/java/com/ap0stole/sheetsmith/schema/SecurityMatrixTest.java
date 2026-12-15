@@ -77,7 +77,7 @@ class SecurityMatrixTest {
     @BeforeEach
     void seed() throws Exception {
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
-        jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null");
+        jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null, hide_personal_data = true");
         jdbc.update("delete from chat_messages");
         jdbc.update("delete from document_sessions");
         jdbc.update("delete from model_prices");
@@ -100,7 +100,7 @@ class SecurityMatrixTest {
     @AfterEach
     void tidy() {
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
-        jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null");
+        jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null, hide_personal_data = true");
         jdbc.update("delete from chat_messages");
         jdbc.update("delete from document_sessions");
         jdbc.update("delete from model_prices");
@@ -137,7 +137,7 @@ class SecurityMatrixTest {
     void dataModeIsForAdministrators() throws Exception {
         String url = "/api/settings/data-access";
         String document = "/api/chat/sessions/" + openSession(asUser) + "/access";
-        String totals = "{\"mode\":\"TOTALS\"}";
+        String totals = "{\"mode\":\"TOTALS\",\"hidePersonalData\":true}";
 
         mvc.perform(get(url).header("Authorization", asUser)).andExpect(status().isForbidden());
         mvc.perform(put(url).header("Authorization", asUser).contentType(MediaType.APPLICATION_JSON).content(totals))

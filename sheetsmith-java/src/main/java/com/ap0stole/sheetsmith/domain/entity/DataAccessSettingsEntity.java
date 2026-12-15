@@ -31,4 +31,8 @@ public class DataAccessSettingsEntity {
     private DataMode dataMode = DataMode.FULL;
 
     private LocalDateTime narrowedAt;
+
+    /** Keeps columns that look personal from a cloud model. */
+    @Column(nullable = false)
+    private boolean hidePersonalData = true;
 }

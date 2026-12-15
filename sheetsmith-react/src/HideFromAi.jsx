@@ -2,8 +2,14 @@ import { useState } from 'react';
 import Button from './components/Button.jsx';
 import Checkbox from './components/Checkbox.jsx';
 import Fold from './components/Fold.jsx';
+import Tooltip from './components/Tooltip.jsx';
 
 const key = (sheet, column) => JSON.stringify([sheet, column]);
+
+const PERSONAL = {
+  EMAIL: 'emails', PHONE: 'phones', IBAN: 'bank accounts', CARD: 'card numbers',
+  DOCUMENT: 'document numbers', BIRTH_DATE: 'birth dates', SALARY: 'salaries',
+};
 
 /** The saved choice. A sheet closed because its column was lost starts out hidden whole. */
 function hiddenKeys(access) {
@@ -21,7 +27,9 @@ export default function HideFromAi({ access, onHide, style }) {
   const lost = access?.missing ?? [];
   if (!access) return null;
 
-  const count = hiddenKeys(access).size;
+  const own = hiddenKeys(access);
+  const locked = access.sheets.flatMap(s => (s.closed ? [] : s.columns.filter(c => c.locked && !c.hidden)));
+  const count = own.size + locked.length;
   // A hidden column that was renamed needs a decision, so this is the one time it opens by itself.
   const shown = open || lost.length > 0;
 
@@ -39,6 +47,10 @@ function Choice({ access, lost, onHide, onDone }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const changed = lost.length > 0 || saved.size !== hidden.size || [...hidden].some(id => !saved.has(id));
+
+  const suggested = access.sheets.filter(sheet => !hidden.has(key(sheet.name, null)))
+    .flatMap(sheet => sheet.columns.filter(c => c.personal && !c.locked).map(c => key(sheet.name, c.name)))
+    .filter(id => !hidden.has(id));
 
   const toggle = id => setHidden(prev => {
     const next = new Set(prev);
@@ -70,17 +82,28 @@ function Choice({ access, lost, onHide, onDone }) {
       <div style={{ position: 'relative', maxHeight: 200, overflowY: 'auto' }}>
         {access.sheets.map(sheet => {
           const whole = hidden.has(key(sheet.name, null));
-          const titles = [...new Set(sheet.columns.map(c => c.name))];
+          const titles = [...new Map(sheet.columns.map(c => [c.name, c])).values()];
           return (
             <div key={sheet.name} style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', padding: '4px 0' }}>
               <Checkbox checked={whole} onChange={() => toggle(key(sheet.name, null))} label={<b>{`All of ${sheet.name}`}</b>} />
-              {!whole && titles.map(title => (
-                <Checkbox key={title} checked={hidden.has(key(sheet.name, title))} onChange={() => toggle(key(sheet.name, title))} label={title} />
-              ))}
+              {!whole && titles.map(column => {
+                const id = key(sheet.name, column.name);
+                const box = (
+                  <Checkbox key={id} checked={column.locked || hidden.has(id)} disabled={column.locked} onChange={() => toggle(id)} label={column.name} />
+                );
+                return column.personal
+                  ? <Tooltip key={id} text={`Looks like ${PERSONAL[column.personal]}${column.locked ? ', kept from cloud models' : ''}`}>{box}</Tooltip>
+                  : box;
+              })}
             </div>
           );
         })}
       </div>
+      {suggested.length > 0 && (
+        <Button size="sm" style={{ marginTop: 8 }} onClick={() => setHidden(prev => new Set([...prev, ...suggested]))}>
+          Select personal data ({suggested.length})
+        </Button>
+      )}
       {error && <div role="alert" style={{ color: 'var(--del)', marginTop: 6 }}>{error}</div>}
       {changed && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>

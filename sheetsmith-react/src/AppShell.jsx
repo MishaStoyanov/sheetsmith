@@ -102,7 +102,7 @@ export default function AppShell({
         <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.01em' }}>SheetSmith</span>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: 'var(--text-faint)', display: 'flex', alignItems: 'center', gap: 5 }}>
-          <span style={{ color: 'var(--accent)' }}>⟡</span> {providerMode === 'CLOUD' ? 'Cloud mode' : 'Local mode'}
+          {providerMode && <><span style={{ color: 'var(--accent)' }}>⟡</span> {providerMode === 'CLOUD' ? 'Cloud mode' : 'Local mode'}</>}
         </span>
 
         {/* Here rather than on one screen, because a ceiling is only useful while you are working

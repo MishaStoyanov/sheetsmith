@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import Checkbox from './components/Checkbox.jsx';
+import Tooltip from './components/Tooltip.jsx';
 import Segmented from './components/Segmented.jsx';
 import { DATA_MODES } from './dataModes.js';
 import { getCloudModels, getDataMode, getOllamaModels, getSettings, getStorageSettings,
@@ -100,7 +102,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
     setModelsError(null);
     setTab(accessOnly ? 'access' : 'model');
     if (maySetStorage || accessOnly) {
-      getDataMode().then(d => setDataMode(d.mode)).catch(e => setError(e.message));
+      getDataMode().then(d => setDataMode(d)).catch(e => setError(e.message));
     }
     if (accessOnly) {
       setLoading(false);
@@ -475,7 +477,14 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
           {tab === 'access' && dataMode && (
             <>
               <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 8 }}>AI can read</div>
-              <Segmented name="data-mode" label="AI can read" options={DATA_MODES} value={dataMode} onChange={setDataMode} />
+              <Segmented name="data-mode" label="AI can read" options={DATA_MODES} value={dataMode.mode} onChange={mode => setDataMode(d => ({ ...d, mode }))} />
+              <Tooltip text="Emails, phones, bank accounts, cards, document numbers, birth dates and salaries, found by rules" style={{ marginTop: 14 }}>
+                <Checkbox
+                  label="Hide personal data from cloud models"
+                  checked={dataMode.hidePersonalData}
+                  onChange={hidePersonalData => setDataMode(d => ({ ...d, hidePersonalData }))}
+                />
+              </Tooltip>
             </>
           )}
 

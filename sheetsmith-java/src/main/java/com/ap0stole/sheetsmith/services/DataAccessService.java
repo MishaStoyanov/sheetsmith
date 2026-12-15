@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services;
 
+import com.ap0stole.sheetsmith.services.excel.query.PersonalData;
 import com.ap0stole.sheetsmith.domain.dto.DataAccessDto;
 import com.ap0stole.sheetsmith.domain.dto.DataAccessDto.ColumnAccess;
 import com.ap0stole.sheetsmith.domain.dto.DataAccessDto.SheetAccess;
@@ -38,10 +39,11 @@ public class DataAccessService {
     private final DocumentSessionService sessions;
     private final DocumentSessionRepository repository;
     private final SessionLockRegistry locks;
+    private final DataModeService dataModes;
 
     public DataAccessDto get(String sessionId) {
         DocumentSession session = sessions.require(sessionId);
-        return describe(session, sessions.accessPolicy(session));
+        return describe(session, session.getHiddenColumns());
     }
 
     /** Under the session's lock: a turn in progress finishes under the rules it started with. */
@@ -50,8 +52,7 @@ public class DataAccessService {
                 .map(h -> new HiddenColumn(h.sheet(), h.column())).distinct().toList();
         return locks.withSession(sessionId, () -> {
             DocumentSession session = sessions.require(sessionId);
-            DataAccessDto result = describe(session,
-                    new AccessPolicy(sessions.accessPolicy(session).mode(), hidden));
+            DataAccessDto result = describe(session, hidden);
             if (!result.missing().isEmpty()) {
                 throw new ApiException(ErrorCode.VALIDATION_ERROR,
                         "Not in this document: " + names(result.missing()), "hidden");
@@ -67,7 +68,10 @@ public class DataAccessService {
         });
     }
 
-    private DataAccessDto describe(DocumentSession session, AccessPolicy policy) {
+    private DataAccessDto describe(DocumentSession session, List<HiddenColumn> own) {
+        AccessPolicy policy = new AccessPolicy(dataModes.current(), own);
+        List<PersonalData.Found> personal = dataModes.personalData(sessions.currentPath(session));
+        boolean locked = dataModes.hidesPersonalData();
         try (InputStream in = Files.newInputStream(sessions.currentPath(session));
              XSSFWorkbook workbook = new XSSFWorkbook(in)) {
             HiddenCells hidden = HiddenCells.in(workbook, policy);
@@ -75,7 +79,7 @@ public class DataAccessService {
             List<SheetAccess> sheets = new ArrayList<>();
             for (int s = 0; s < workbook.getNumberOfSheets(); s++) {
                 sheets.add(new SheetAccess(workbook.getSheetName(s), hidden.closed(s),
-                        columns(workbook, s, hidden, evaluator)));
+                        columns(workbook, s, hidden, personal, locked, evaluator)));
             }
             return new DataAccessDto(policy.mode(), sheets, hidden.missing());
         } catch (IOException e) {
@@ -84,6 +88,7 @@ public class DataAccessService {
     }
 
     private static List<ColumnAccess> columns(XSSFWorkbook workbook, int sheet, HiddenCells hidden,
+                                              List<PersonalData.Found> personal, boolean locked,
                                               FormulaEvaluator evaluator) {
         List<ColumnAccess> columns = new ArrayList<>();
         Row header = HiddenCells.headerRow(workbook.getSheetAt(sheet), evaluator);
@@ -93,8 +98,12 @@ public class DataAccessService {
         for (Cell cell : header) {
             String title = HiddenCells.title(CellValues.of(cell, evaluator));
             if (!title.isEmpty()) {
-                columns.add(new ColumnAccess(title, CellReference.convertNumToColString(cell.getColumnIndex()),
-                        hidden.hidesColumn(sheet, cell.getColumnIndex())));
+                String letter = CellReference.convertNumToColString(cell.getColumnIndex());
+                String kind = personal.stream()
+                        .filter(f -> f.sheet().equals(workbook.getSheetName(sheet)) && f.letter().equals(letter))
+                        .map(f -> f.kind().name()).findFirst().orElse(null);
+                columns.add(new ColumnAccess(title, letter, hidden.hidesColumn(sheet, cell.getColumnIndex()),
+                        kind, locked && kind != null));
             }
         }
         return columns;
