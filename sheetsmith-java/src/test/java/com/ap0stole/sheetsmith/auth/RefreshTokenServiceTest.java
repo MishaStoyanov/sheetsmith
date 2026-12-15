@@ -69,7 +69,8 @@ class RefreshTokenServiceTest {
         });
 
         authConfig = new AuthConfig();
-        service = new RefreshTokenService(authConfig, repository, java.time.Clock.systemDefaultZone());
+        service = new RefreshTokenService(authConfig, repository,
+                org.mockito.Mockito.mock(com.ap0stole.sheetsmith.repository.ApiKeyRepository.class), java.time.Clock.systemDefaultZone());
     }
 
     @Test

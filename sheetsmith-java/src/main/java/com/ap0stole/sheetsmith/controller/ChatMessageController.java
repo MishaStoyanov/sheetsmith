@@ -1,5 +1,7 @@
 package com.ap0stole.sheetsmith.controller;
 
+import com.ap0stole.sheetsmith.services.chat.OutsideQueryService;
+import com.ap0stole.sheetsmith.domain.dto.chat.QueryRequest;
 import com.ap0stole.sheetsmith.configs.ChatConfig;
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.domain.dto.chat.ChatStepDto;
@@ -50,6 +52,7 @@ public class ChatMessageController {
     private final ChatConfig chatConfig;
     private final DocumentSessionService sessionService;
     private final ChatPlanService plans;
+    private final OutsideQueryService outside;
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")
     @Operation(summary = "Send a message and wait for the answer",
@@ -64,6 +67,16 @@ public class ChatMessageController {
     public ResponseEntity<ChatTurnDto> send(@PathVariable String sessionId,
                                             @RequestBody @Valid SendMessageRequest request) {
         return ResponseEntity.ok(agentService.send(sessionId, request.text().trim()));
+    }
+
+    @PreAuthorize("@access.maySeeSession(#sessionId)")
+    @Operation(summary = "Run one read-only query tool",
+            description = "For a model outside this instance, such as an MCP client's. The same limits hold as for the chat, and personal data is withheld as from a cloud model. Our own model is not called.")
+    @ApiResponse(responseCode = "400", description = "No such tool, or it refused; the message says why.",
+            content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @PostMapping("/{sessionId}/query")
+    public ResponseEntity<Object> query(@PathVariable String sessionId, @RequestBody @Valid QueryRequest request) {
+        return ResponseEntity.ok(outside.ask(sessionId, request.tool(), request.args()));
     }
 
     @PreAuthorize("@access.maySeeSession(#sessionId)")

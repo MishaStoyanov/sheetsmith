@@ -1,5 +1,9 @@
 package com.ap0stole.sheetsmith.auth;
 
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import java.util.stream.Stream;
 import com.ap0stole.sheetsmith.configs.AuthConfig;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,6 +38,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final AuthConfig authConfig;
     private final AccessTokenService accessTokenService;
+    private final ApiKeyService apiKeys;
+
+    /** Where a key is good. Anywhere else its holder is nobody, so a new endpoint is closed to keys. */
+    private static final RequestMatcher OPEN_TO_KEYS = new OrRequestMatcher(
+            Stream.of("/api/chat/sessions/**", "/api/recipes/**", "/api/reconcile/**")
+                    .<RequestMatcher>map(PathPatternRequestMatcher.withDefaults()::matcher).toList());
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -70,18 +80,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(HttpServletRequest request, String token) {
+        if (token.startsWith(ApiKeyService.PREFIX)) {
+            if (OPEN_TO_KEYS.matches(request)) {
+                apiKeys.authenticate(token).ifPresent(principal -> signIn(request, principal));
+            }
+            return;
+        }
         try {
             Jwt jwt = accessTokenService.decode(token);
             AuthenticatedUser principal = new AuthenticatedUser(
                     Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"));
 
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(principal, null, List.of());
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+            signIn(request, principal);
         } catch (JwtException | NumberFormatException e) {
             // Expired is the ordinary case, not an incident: the browser is about to refresh.
             log.debug("Rejected an access token: {}", e.getMessage());
         }
+    }
+
+    private static void signIn(HttpServletRequest request, AuthenticatedUser principal) {
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(principal, null, List.of());
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "n8n-nodes-sheetsmith",
+  "version": "0.1.0",
+  "description": "Run SheetSmith recipes and checks on Excel files from an n8n workflow",
+  "license": "LicenseRef-SheetSmith-1.0",
+  "keywords": ["n8n-community-node-package"],
+  "files": ["nodes", "credentials"],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": ["credentials/SheetSmithApi.credentials.js"],
+    "nodes": ["nodes/SheetSmith/SheetSmith.node.js"]
+  }
+}

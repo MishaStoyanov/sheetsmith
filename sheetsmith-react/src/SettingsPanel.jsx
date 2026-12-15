@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Checkbox from './components/Checkbox.jsx';
 import Tooltip from './components/Tooltip.jsx';
 import Segmented from './components/Segmented.jsx';
+import ApiKeys from './components/ApiKeys.jsx';
 import { DATA_MODES } from './dataModes.js';
 import { getCloudModels, getDataMode, getOllamaModels, getSettings, getStorageSettings,
   updateDataMode, updateSettings, updateStorageSettings } from './settingsApi.js';
@@ -58,12 +59,18 @@ function saveModelsCache(baseUrl, models) {
  * holds for a request that never opened this panel. `accessOnly` is an administrator, who may set how
  * much data the AI gets and nothing else here.
  */
-export default function SettingsPanel({ open, onClose, maySetStorage = false, accessOnly = false }) {
+export default function SettingsPanel({ open, onClose, maySetStorage = false, accessOnly = false, keys = false, keysOnly = false }) {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState(accessOnly ? 'access' : 'model');
+  const first = keysOnly ? 'keys' : accessOnly ? 'access' : 'model';
+  const [tab, setTab] = useState(first);
+  const tabs = [
+    ...(maySetStorage ? [['model', 'Model'], ['storage', 'Storage']] : []),
+    ...(maySetStorage || accessOnly ? [['access', 'AI access']] : []),
+    ...(keys || keysOnly ? [['keys', 'API keys']] : []),
+  ];
   const [dataMode, setDataMode] = useState(null);
 
   const [ollamaModels, setOllamaModels] = useState([]);
@@ -100,7 +107,11 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
     setLoading(true);
     setError(null);
     setModelsError(null);
-    setTab(accessOnly ? 'access' : 'model');
+    setTab(first);
+    if (keysOnly) {
+      setLoading(false);
+      return;
+    }
     if (maySetStorage || accessOnly) {
       getDataMode().then(d => setDataMode(d)).catch(e => setError(e.message));
     }
@@ -119,7 +130,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }, [open, maySetStorage, accessOnly]);
+  }, [open, maySetStorage, accessOnly, keysOnly, first]);
 
   const handleFetchCloudModels = async (provider) => {
     setFetchingCloud(true);
@@ -215,10 +226,10 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>{maySetStorage || accessOnly ? 'Settings' : 'LLM settings'}</span>
-          {maySetStorage && (
+          <span style={{ fontSize: 15, fontWeight: 700 }}>{maySetStorage || accessOnly || keysOnly ? 'Settings' : 'LLM settings'}</span>
+          {tabs.length > 1 && (
             <div style={{ display: 'flex', gap: 4, marginLeft: 16 }}>
-              {[['model', 'Model'], ['storage', 'Storage'], ['access', 'AI access']].map(([key, label]) => (
+              {tabs.map(([key, label]) => (
                 <button
                   key={key}
                   onClick={() => setTab(key)}
@@ -488,6 +499,8 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
             </>
           )}
 
+          {tab === 'keys' && <ApiKeys />}
+
           {tab === 'storage' && storage && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* What is there now, measured off the disk rather than counted in the history: a
@@ -589,6 +602,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
           >
             Cancel
           </button>
+          {tab !== 'keys' && (
           <button
             onClick={handleSave}
             disabled={saving || loading || !{ model: settings, storage, access: dataMode }[tab]}
@@ -596,6 +610,7 @@ export default function SettingsPanel({ open, onClose, maySetStorage = false, ac
           >
             {saving ? 'Saving…' : 'Save'}
           </button>
+          )}
         </div>
       </div>
     </div>

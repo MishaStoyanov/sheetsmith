@@ -78,6 +78,9 @@ class ChatStreamControllerTest {
     private com.ap0stole.sheetsmith.services.chat.ChatPlanService plans;
 
     @MockitoBean
+    private com.ap0stole.sheetsmith.services.chat.OutsideQueryService outside;
+
+    @MockitoBean
     private ChatAgentService agentService;
 
     @MockitoBean

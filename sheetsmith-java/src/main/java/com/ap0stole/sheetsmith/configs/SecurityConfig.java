@@ -123,6 +123,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/prompts/**").authenticated()
                 .requestMatchers("/api/recipes/**").authenticated()
                 .requestMatchers("/api/reconcile/**").authenticated()
+                .requestMatchers("/api/keys/**").authenticated()
 
                 // The line the whole file exists for. It used to read "/api/** → authenticated",
                 // which meant an endpoint nobody had remembered to guard was open to any signed-in

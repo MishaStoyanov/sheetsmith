@@ -69,6 +69,7 @@ public class AuthTestBeans {
 
     @Bean
     JwtAuthenticationFilter jwtAuthenticationFilter(AuthConfig authConfig, AccessTokenService accessTokens) {
-        return new JwtAuthenticationFilter(authConfig, accessTokens);
+        return new JwtAuthenticationFilter(authConfig, accessTokens,
+                mock(com.ap0stole.sheetsmith.auth.ApiKeyService.class));
     }
 }

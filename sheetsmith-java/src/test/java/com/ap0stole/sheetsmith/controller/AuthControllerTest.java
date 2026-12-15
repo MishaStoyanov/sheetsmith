@@ -222,6 +222,16 @@ class AuthControllerTest {
     static class Beans {
 
         @Bean
+        com.ap0stole.sheetsmith.repository.ApiKeyRepository apiKeyRepository() {
+            return org.mockito.Mockito.mock(com.ap0stole.sheetsmith.repository.ApiKeyRepository.class);
+        }
+
+        @Bean
+        com.ap0stole.sheetsmith.auth.ApiKeyService apiKeyService() {
+            return org.mockito.Mockito.mock(com.ap0stole.sheetsmith.auth.ApiKeyService.class);
+        }
+
+        @Bean
         UserRepository userRepository() {
             return mock(UserRepository.class);
         }

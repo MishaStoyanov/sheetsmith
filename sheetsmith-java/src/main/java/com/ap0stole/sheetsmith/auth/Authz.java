@@ -98,7 +98,9 @@ public class Authz {
 
     /** The caller's role, or empty where there is nobody to have one. */
     public java.util.Optional<Role> role() {
-        return currentUser.id().flatMap(users::findById).map(com.ap0stole.sheetsmith.domain.entity.User::getRole);
+        return currentUser.get().flatMap(caller -> users.findById(caller.id())
+                // A key is left in configuration files; losing one must not lose the instance.
+                .map(user -> caller.viaKey() ? Role.USER : user.getRole()));
     }
 
     private boolean has(java.util.function.Predicate<Role> test) {
