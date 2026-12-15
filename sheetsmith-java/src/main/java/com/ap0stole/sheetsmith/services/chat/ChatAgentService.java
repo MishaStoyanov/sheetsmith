@@ -1,5 +1,8 @@
 package com.ap0stole.sheetsmith.services.chat;
 
+import com.ap0stole.sheetsmith.services.JobService;
+import com.ap0stole.sheetsmith.domain.dto.PlanStepDto;
+import com.ap0stole.sheetsmith.domain.dto.PlanResponseDto;
 import com.ap0stole.sheetsmith.configs.ConditionalOnChatEnabled;
 import com.ap0stole.sheetsmith.configs.ChatConfig;
 import com.ap0stole.sheetsmith.domain.dto.chat.ChatMessageDto;
@@ -29,6 +32,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 
 import java.io.FileInputStream;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +55,8 @@ public class ChatAgentService {
     /** The prefix every line of a turn's trace starts with. */
     private static final String STEP = "STEP ";
 
+    static final String NOT_APPLIED =
+            "Proposed, not applied yet — review the steps and apply them in Improve.\n\n";
     private static final String FALLBACK_ANSWER =
             "I couldn't finish that one — open the steps below to see what I tried.";
 
@@ -58,6 +64,7 @@ public class ChatAgentService {
     private static final String SELF_CHECK_TOOL = "SELF_CHECK";
 
     private final DocumentSessionService sessionService;
+    private final JobService jobService;
     private final ChatToolRegistry toolRegistry;
     private final ChatLlmService chatLlmService;
     private final ChatConfig chatConfig;
@@ -119,9 +126,12 @@ public class ChatAgentService {
             turn.answer = answer != null ? answer : forceAnswer(turn);
 
             if (turn.mutated) {
+                // The edits happened to this copy only, so the model could see their effect and
+                // repair what they broke. The copy is dropped: what goes on is the list of steps,
+                // which the person reads and applies in the improve flow.
                 selfHeal(turn, workbook);
-                int revision = sessionService.commitRevision(session, workbook);
-                return persist(session, turn, revision, true);
+                turn.plan = jobService.planFromSteps(session, "Chat: " + text, proposedSteps(turn));
+                turn.answer = NOT_APPLIED + turn.answer;
             }
 
         } catch (ApiException e) {
@@ -131,7 +141,22 @@ public class ChatAgentService {
             throw new ApiException(ErrorCode.PROCESSING_ERROR, "Chat failed: " + e.getMessage());
         }
 
-        return persist(session, turn, session.getCurrentRevision(), false);
+        return persist(session, turn, session.getCurrentRevision());
+    }
+
+    /** The edits that worked, in the order they were made. */
+    private List<PlanStepDto> proposedSteps(Turn turn) {
+        List<PlanStepDto> steps = new ArrayList<>();
+        for (int i = 0; i < turn.invocations.size(); i++) {
+            ToolInvocation invocation = turn.invocations.get(i);
+            // A small model sometimes repeats a call it has just made; doing it once says the same.
+            boolean repeated = !steps.isEmpty() && steps.getLast().type().equals(invocation.tool())
+                    && Objects.equals(steps.getLast().properties(), turn.args.get(i));
+            if (invocation.mutating() && invocation.success() && !repeated) {
+                steps.add(new PlanStepDto(steps.size(), invocation.tool(), turn.args.get(i), null));
+            }
+        }
+        return steps;
     }
 
     /**
@@ -320,10 +345,10 @@ public class ChatAgentService {
         turn.trace.append('\n');
     }
 
-    private ChatTurnDto persist(DocumentSession session, Turn turn, int revision, boolean mutated) {
+    private ChatTurnDto persist(DocumentSession session, Turn turn, int revision) {
 
         ChatMessage message = sessionService.note(session, ChatRole.ASSISTANT, turn.answer,
-                mutated ? revision : null);
+                null);
 
         List<ChatStep> steps = new ArrayList<>();
         for (int i = 0; i < turn.invocations.size(); i++) {
@@ -339,7 +364,7 @@ public class ChatAgentService {
         sessionService.saveSteps(steps);
 
         List<ChatStepDto> stepDtos = steps.stream().map(ChatStepDto::from).toList();
-        return new ChatTurnDto(ChatMessageDto.from(message, stepDtos), mutated, revision);
+        return new ChatTurnDto(ChatMessageDto.from(message, stepDtos), false, revision, turn.plan);
     }
 
     private String list(List<CellError> errors) {
@@ -376,6 +401,7 @@ public class ChatAgentService {
         /** The one-time editing pass has run — the rules are up and the error baseline is taken. */
         private boolean escalated;
         private boolean mutated;
+        private PlanResponseDto plan;
         private boolean readOnly;
         private int stepNumber;
         private int emitted;

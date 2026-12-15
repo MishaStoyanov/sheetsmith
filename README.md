@@ -41,7 +41,8 @@ Two ways to work on the same file, sharing one engine and one undo history:
 - **Improve** — one instruction, a plan you can read and edit before anything runs, then apply.
   Every step is a sentence: *"Show C2:C500 as currency"*, *"Draw a thin border around the outside
   on A1:D20"*. This is the main flow.
-- **Chat** — a side panel that answers questions about the sheet and edits it turn by turn.
+- **Chat** — a side panel that answers questions about the sheet and proposes changes turn by turn; you review and
+  apply them in Improve, so only one path ever writes to the file.
 
 Uploading opens a session whose working copy is an append-only chain of revisions, so an improve
 run and a chat turn can never leave each other behind, and undo covers both.

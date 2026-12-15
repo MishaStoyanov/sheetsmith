@@ -161,13 +161,13 @@ public class JobService {
     }
 
     /**
-     * A plan from saved steps: nothing is asked of a model, so there is nothing to charge or record
+     * A plan from steps already worked out, by a recipe or by the chat: nothing is asked of a model, so there is nothing to charge or record
      * until it is applied like any other plan.
      */
-    public PlanResponseDto planFromRecipe(DocumentSession session, String name, List<PlanStepDto> steps) {
+    public PlanResponseDto planFromSteps(DocumentSession session, String instruction, List<PlanStepDto> steps) {
         String token = UUID.randomUUID().toString();
         pendingPlans.put(token, new PendingPlan(session.getId(), session.getOriginalFilename(),
-                "Recipe: " + name, TokenUsage.NONE, LlmEngine.UNKNOWN));
+                instruction, TokenUsage.NONE, LlmEngine.UNKNOWN));
         return new PlanResponseDto(token, describeSteps(steps));
     }
 

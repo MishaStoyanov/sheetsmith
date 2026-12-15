@@ -72,7 +72,7 @@ public class RecipeService {
         } catch (RecipeRemapper.DoesNotFit e) {
             throw new ApiException(ErrorCode.RECIPE_DOES_NOT_FIT, e.getMessage());
         }
-        return jobs.planFromRecipe(session, recipe.getName(), moved);
+        return jobs.planFromSteps(session, "Recipe: " + recipe.getName(), moved);
     }
 
     private List<PlanStepDto> steps(Recipe recipe) {

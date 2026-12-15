@@ -152,7 +152,7 @@ class SessionWriterConcurrencyTest {
         sessionService = new DocumentSessionService(storageConfig, new com.ap0stole.sheetsmith.services.excel.query.HealthCheck(), sessionRepository, messageRepository,
                 mock(ChatStepRepository.class), new SessionSchemaCache(schemaExtractor), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)));
-        agentService = new ChatAgentService(sessionService, toolRegistry, chatLlmService, new ChatConfig(),
+        agentService = new ChatAgentService(sessionService, mock(com.ap0stole.sheetsmith.services.JobService.class), toolRegistry, chatLlmService, new ChatConfig(),
                 errorScanner, new ObjectMapper(), sessionLocks, mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 mock(com.ap0stole.sheetsmith.services.BudgetService.class),
                 java.time.Clock.systemDefaultZone());
@@ -195,17 +195,18 @@ class SessionWriterConcurrencyTest {
         chat.join(30_000);
         improve.join(30_000);
 
-        await(() -> sessions.get(session.getId()).getCurrentRevision() == 2
+        await(() -> sessions.get(session.getId()).getCurrentRevision() == 1
                 && jobs.values().stream().allMatch(job -> job.getStatus() != JobStatus.PROCESSING));
 
-        assertThat(session.getCurrentRevision()).isEqualTo(2);
+        // The chat proposes and never writes, so the job's revision is the only new one.
+        assertThat(session.getCurrentRevision()).isEqualTo(1);
         assertThat(jobs.values()).allSatisfy(job -> assertThat(job.getStatus()).isEqualTo(JobStatus.COMPLETED));
 
         try (FileInputStream in = new FileInputStream(sessionService.currentPath(session).toFile());
              XSSFWorkbook workbook = new XSSFWorkbook(in)) {
             assertThat(workbook.getSheet(JOB_SHEET)).as("the improve job's edit").isNotNull();
-            assertThat(workbook.getSheet("Sales").getRow(0).getCell(CHAT_COLUMN).getStringCellValue())
-                    .as("the chat turn's edit").isEqualTo(CHAT_MARK);
+            assertThat(workbook.getSheet("Sales").getRow(0).getCell(CHAT_COLUMN))
+                    .as("the chat turn's edit stayed on its own copy").isNull();
         }
     }
 
