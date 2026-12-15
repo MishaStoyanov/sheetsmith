@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import HealthPanel from './HealthPanel';
+import RecipesPanel from './RecipesPanel';
+import SaveRecipe from './SaveRecipe';
 import Button from './components/Button.jsx';
 import SheetGrid from './SheetGrid.jsx';
 import SuggestionsPanel from './SuggestionsPanel.jsx';
@@ -181,6 +183,16 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
     } finally {
       setSuggesting(false);
     }
+  };
+
+  // A recipe comes back as a ready plan, so it goes straight to review.
+  const handleRecipe = async ({ planToken: token, steps }, name) => {
+    if (!(await flushEdits()).ok) return;
+    setPlanToken(token);
+    setPlanSteps(steps.map(s => ({ ...s, status: 'applied' })));
+    setPrompt(`Recipe: ${name}`);
+    setError(null);
+    setStage('planning');
   };
 
   const handleAnalyse = async () => {
@@ -523,6 +535,10 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
               />
             )}
 
+            {stage === 'upload' && (
+              <RecipesPanel sessionId={chatSessionId} onPlan={handleRecipe} />
+            )}
+
             {/* Footer */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px 16px', borderTop: '1px solid var(--border)' }}>
               <div style={{ fontSize: 11.5, color: sessionFailed ? 'var(--del)' : 'var(--text-faint)', display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
@@ -614,6 +630,8 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                 New file
               </button>
             </div>
+
+            <SaveRecipe sessionId={chatSessionId} steps={planSteps} />
 
             <SuggestionsPanel
               steps={planSteps}

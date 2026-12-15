@@ -29,7 +29,10 @@ public enum ErrorCode {
     // 402 Payment Required, which is exactly what this is: the request is well formed, the caller
     // is who they say they are, and the refusal is about money. A 403 would say "you may never",
     // where this one lifts on its own at the start of next month.
-    BUDGET_EXHAUSTED(402);
+    BUDGET_EXHAUSTED(402),
+    RECIPE_NOT_FOUND(404),
+    // The request is fine and so is the recipe; this file is just not the kind it was made for.
+    RECIPE_DOES_NOT_FIT(409);
 
     private final int httpStatus;
 

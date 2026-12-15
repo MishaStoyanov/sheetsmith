@@ -161,6 +161,17 @@ public class JobService {
     }
 
     /**
+     * A plan from saved steps: nothing is asked of a model, so there is nothing to charge or record
+     * until it is applied like any other plan.
+     */
+    public PlanResponseDto planFromRecipe(DocumentSession session, String name, List<PlanStepDto> steps) {
+        String token = UUID.randomUUID().toString();
+        pendingPlans.put(token, new PendingPlan(session.getId(), session.getOriginalFilename(),
+                "Recipe: " + name, TokenUsage.NONE, LlmEngine.UNKNOWN));
+        return new PlanResponseDto(token, describeSteps(steps));
+    }
+
+    /**
      * Re-narrates steps the user edited in the review cards, so the description always matches the
      * properties that will actually be applied.
      */
