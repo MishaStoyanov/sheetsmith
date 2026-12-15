@@ -308,6 +308,13 @@ class SecurityMatrixTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/chat/sessions/" + sessionId + "/health").header("Authorization", asPeer))
                 .andExpect(status().isForbidden());
+        mvc.perform(post("/api/recipes").header("Authorization", asPeer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"" + sessionId + "\",\"name\":\"n\",\"steps\":[{\"index\":0,\"type\":\"FREEZE_PANES\",\"properties\":{}}]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/recipes/1/plan").header("Authorization", asPeer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + sessionId + "\"}"))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/chat/sessions/" + sessionId + "/revert").header("Authorization", asPeer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":0}"))
                 .andExpect(status().isForbidden());
