@@ -75,7 +75,7 @@ public class SchemaExtractorService {
             }
 
             if (sheets.isEmpty()) {
-                throw new ApiException(ErrorCode.PROCESSING_ERROR, "Workbook has no sheets with data");
+                throw new ApiException(ErrorCode.FILE_INVALID, "Workbook has no sheets with data");
             }
 
             log.debug("Extracted schema from '{}': {} sheet(s)", filePath, sheets.size());

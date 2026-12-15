@@ -127,3 +127,8 @@ measured, the alternative you rejected. The history here reads that way and it i
 - A new dependency without a reason that could not be met by the ones already here.
 - Reformatting mixed in with a behaviour change.
 - Authentication. This is designed to run on a machine you control — see [SECURITY.md](SECURITY.md).
+
+## Checking the screens
+
+With the app running and accounts on, `node sheetsmith-react/scripts/ui-sweep.mjs` opens every screen as each role at
+two widths in headless Chrome and prints console errors, failed requests, overflow and unnamed buttons. About a minute.
