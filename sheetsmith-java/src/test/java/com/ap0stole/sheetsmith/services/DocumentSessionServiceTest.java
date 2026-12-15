@@ -42,6 +42,7 @@ class DocumentSessionServiceTest {
     private SchemaExtractorService schemaExtractorService;
     private DocumentSessionService service;
     private Path sessionRoot;
+    private final DataModeService dataModes = mock(DataModeService.class);
 
     @BeforeEach
     void setUp(@TempDir Path tempDir) {
@@ -74,7 +75,21 @@ class DocumentSessionServiceTest {
                 stepRepository, new SessionSchemaCache(schemaExtractorService), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 // Nobody is signed in here, so the visibility rule answers yes to everything — which
                 // is the world these tests describe.
-                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)), mock(com.ap0stole.sheetsmith.services.DataModeService.class));
+                new com.ap0stole.sheetsmith.services.WorkVisibility(new com.ap0stole.sheetsmith.configs.AuthConfig(), new com.ap0stole.sheetsmith.auth.CurrentUser(), mock(com.ap0stole.sheetsmith.auth.Authz.class)), dataModes);
+    }
+
+    @Test
+    @DisplayName("what looks personal joins the hidden columns when the instance says so")
+    void personalDataJoinsThePolicy() throws Exception {
+        var own = new com.ap0stole.sheetsmith.services.excel.access.AccessPolicy.HiddenColumn("S", "Note");
+        DocumentSession session = openSession();
+        session.setHiddenColumns(List.of(own));
+        when(dataModes.personalData(any())).thenReturn(List.of(new com.ap0stole.sheetsmith.services.excel.query.PersonalData.Found(
+                "S", "Mail", "B", com.ap0stole.sheetsmith.services.excel.query.PersonalData.Kind.EMAIL)));
+
+        assertThat(service.accessPolicy(session).hidden()).containsExactly(own);
+        when(dataModes.hidesPersonalData()).thenReturn(true);
+        assertThat(service.accessPolicy(session).hidden()).extracting("column").containsExactly("Note", "Mail");
     }
 
     @Test

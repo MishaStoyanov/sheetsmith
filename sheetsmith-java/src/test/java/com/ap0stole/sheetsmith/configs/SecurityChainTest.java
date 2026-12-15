@@ -33,6 +33,9 @@ class SecurityChainTest {
             AuthTestBeans.class})
     @DisplayName("with authentication off — the default")
     class AuthOff {
+        @org.springframework.test.context.bean.override.mockito.MockitoBean(answers = org.mockito.Answers.RETURNS_DEEP_STUBS)
+        private com.ap0stole.sheetsmith.services.LlmSettingsService llmSettings;
+
 
         @Autowired
         private MockMvc mockMvc;
@@ -72,6 +75,9 @@ class SecurityChainTest {
     @TestPropertySource(properties = "sheetsmith.auth.enabled=true")
     @DisplayName("with authentication on")
     class AuthOn {
+        @org.springframework.test.context.bean.override.mockito.MockitoBean(answers = org.mockito.Answers.RETURNS_DEEP_STUBS)
+        private com.ap0stole.sheetsmith.services.LlmSettingsService llmSettings;
+
 
         @Autowired
         private MockMvc mockMvc;

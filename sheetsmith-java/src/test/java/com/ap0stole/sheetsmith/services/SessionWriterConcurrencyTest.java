@@ -158,7 +158,7 @@ class SessionWriterConcurrencyTest {
                 java.time.Clock.systemDefaultZone());
         jobService = new JobService(jobRepository, actionResultRepository, new FileStorageService(storageConfig, TestStorage.storage(storageConfig)),
                 schemaExtractor, planningService, automationService, actionRegistry,
-                mock(PathGuard.class), new Semaphore(1), sessionService, mock(com.ap0stole.sheetsmith.services.DataModeService.class), sessionLocks,
+                mock(PathGuard.class), new Semaphore(1), sessionService, sessionLocks,
                 new com.ap0stole.sheetsmith.auth.CurrentUser(),
                 mock(com.ap0stole.sheetsmith.repository.UserRepository.class), mock(com.ap0stole.sheetsmith.services.UsageRecorder.class),
                 // No budget in these: they are about the session chain, and a spend ceiling that

@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services;
 
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import com.ap0stole.sheetsmith.domain.dto.LlmSettingsDto;
 import com.ap0stole.sheetsmith.domain.entity.LlmSettingsEntity;
@@ -57,6 +58,12 @@ public class LlmSettingsService {
     @Transactional(readOnly = true)
     public LlmSettingsDto active() {
         return stored();
+    }
+
+    /** When the model was last chosen, if it ever was. */
+    @Transactional(readOnly = true)
+    public Optional<LocalDateTime> changedAt() {
+        return repository.findById(LlmSettingsEntity.GLOBAL_ID).map(LlmSettingsEntity::getUpdatedAt);
     }
 
     /** The same read, reachable from the methods in this class without going out through the proxy. */

@@ -13,7 +13,7 @@ import LoginScreen from './LoginScreen.jsx';
 import NotFound from './NotFound.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
 import { useHashRoute } from './useHashRoute.js';
-import { getCapabilities, getSettings } from './settingsApi.js';
+import { getCapabilities } from './settingsApi.js';
 import { configureAuth, getCurrentUser, logout, restoreSession } from './authApi.js';
 import { askForMoreBudget, getMySpend, markBudgetDecisionSeen } from './settingsApi.js';
 
@@ -29,7 +29,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Bumped when the settings close, so the open document re-reads what they decide.
   const [settingsVersion, setSettingsVersion] = useState(0);
-  const [providerMode, setProviderMode] = useState('LOCAL');
+  const [providerMode, setProviderMode] = useState(null);
   const [route, go] = useHashRoute('improve');
   const [spend, setSpend] = useState(null);
 
@@ -46,13 +46,10 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    getSettings().then(s => setProviderMode(s.providerMode)).catch(() => {});
-  }, []);
-
-  useEffect(() => {
     getCapabilities()
       .then(async (caps) => {
         setCapabilities(caps);
+        setProviderMode(caps.cloudModel ? 'CLOUD' : 'LOCAL');
         // Told once, so every API module can stay unaware of the difference.
         configureAuth(caps.authEnabled);
         if (caps.authEnabled) {
@@ -102,7 +99,7 @@ export default function App() {
   const handleCloseSettings = () => {
     setSettingsOpen(false);
     setSettingsVersion(v => v + 1);
-    getSettings().then(s => setProviderMode(s.providerMode)).catch(() => {});
+    getCapabilities().then(caps => setProviderMode(caps.cloudModel ? 'CLOUD' : 'LOCAL')).catch(() => {});
   };
 
   const handleSignOut = async () => {

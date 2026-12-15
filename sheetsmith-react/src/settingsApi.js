@@ -42,18 +42,18 @@ export async function updateStorageSettings(update) {
   return res.json();
 }
 
-/** How much document data the AI gets. → { mode } Administrators too, unlike the rest of these. */
+/** How much document data the AI gets. → { mode, hidePersonalData } Administrators too, unlike the rest of these. */
 export async function getDataMode() {
   const res = await authFetch(`${BASE}/api/settings/data-access`);
   if (!res.ok) throw new Error(await apiMessage(res, 'Could not read the AI access setting'));
   return res.json();
 }
 
-export async function updateDataMode(mode) {
+export async function updateDataMode(settings) {
   const res = await authFetch(`${BASE}/api/settings/data-access`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode }),
+    body: JSON.stringify(settings),
   });
   if (!res.ok) throw new Error(await apiMessage(res, 'Could not save the AI access setting'));
   return res.json();

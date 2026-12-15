@@ -86,7 +86,7 @@ public class SettingsController {
     @Operation(summary = "How much document data the AI may be given")
     @GetMapping("/data-access")
     public ResponseEntity<DataModeDto> dataAccess() {
-        return ResponseEntity.ok(new DataModeDto(dataModes.current()));
+        return ResponseEntity.ok(dataModes.settings());
     }
 
     @PreAuthorize("@authz.admin()")
@@ -94,7 +94,7 @@ public class SettingsController {
             description = "Holds from the next question, in documents already open too.")
     @PutMapping("/data-access")
     public ResponseEntity<DataModeDto> updateDataAccess(@RequestBody @Valid DataModeDto request) {
-        return ResponseEntity.ok(new DataModeDto(dataModes.update(request.mode())));
+        return ResponseEntity.ok(dataModes.update(request));
     }
 
     @Operation(summary = "Ask a cloud vendor which models it will answer to",

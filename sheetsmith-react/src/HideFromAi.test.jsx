@@ -45,6 +45,24 @@ describe('HideFromAi', () => {
     expect(screen.getByLabelText('All of Staff').checked).toBe(true);
   });
 
+  it('points out personal data, and shows what the instance already keeps back', async () => {
+    const onHide = vi.fn().mockResolvedValue();
+    render(<HideFromAi onHide={onHide} access={access({ sheets: [{ name: 'Staff', closed: false, columns: [
+      column('Name'),
+      { ...column('Mail'), personal: 'EMAIL', locked: true },
+      { ...column('Phone'), personal: 'PHONE', locked: false },
+    ] }] })} />);
+    expect(screen.getByRole('button').textContent).toContain('1');
+    fireEvent.click(screen.getByRole('button', { name: /Hide from AI/ }));
+
+    expect(screen.getByLabelText('Mail').checked).toBe(true);
+    expect(screen.getByLabelText('Mail').disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Select personal data (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // What the instance hides by itself is not saved as the person's own choice.
+    expect(onHide).toHaveBeenCalledWith([{ sheet: 'Staff', column: 'Phone' }]);
+  });
+
   it('stays open with the reason when saving fails', async () => {
     render(<HideFromAi access={access()} onHide={vi.fn().mockRejectedValue(new Error('Not in this document'))} />);
     fireEvent.click(screen.getByRole('button', { name: /Hide from AI/ }));

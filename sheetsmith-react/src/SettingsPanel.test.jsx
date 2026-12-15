@@ -50,8 +50,8 @@ beforeEach(() => {
   localStorage.clear();
   getSettings.mockResolvedValue(llm);
   getStorageSettings.mockResolvedValue(storage);
-  getDataMode.mockResolvedValue({ mode: 'FULL' });
-  updateDataMode.mockImplementation(async (mode) => ({ mode }));
+  getDataMode.mockResolvedValue({ mode: 'FULL', hidePersonalData: true });
+  updateDataMode.mockImplementation(async (settings) => settings);
   updateStorageSettings.mockImplementation(async (update) => ({ ...storage, ...update }));
   updateSettings.mockImplementation(async (dto) => dto);
 });
@@ -76,7 +76,7 @@ describe('SettingsPanel AI access', () => {
     await userEvent.click(totals);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(updateDataMode).toHaveBeenCalledWith('TOTALS');
+    expect(updateDataMode).toHaveBeenCalledWith({ mode: 'TOTALS', hidePersonalData: true });
     expect(updateSettings).not.toHaveBeenCalled();
   });
 });

@@ -10,11 +10,13 @@ package com.ap0stole.sheetsmith.domain.dto;
  *                          decide whether to show a login screen or a user list at all — and an
  *                          older build that does not report it is telling the truth by omission,
  *                          since it has no authentication either
+ * @param cloudModel        whether what is sent to the model leaves this machine. Here because
+ *                          everybody is told which, and the settings are the superadmin's alone
  */
 public record CapabilitiesDto(boolean chatEnabled, boolean suggestionsEnabled, boolean sendsOnlyStructure,
-                              boolean authEnabled) {
+                              boolean authEnabled, boolean cloudModel) {
 
-    public static CapabilitiesDto of(boolean chatEnabled, boolean authEnabled) {
-        return new CapabilitiesDto(chatEnabled, chatEnabled, !chatEnabled, authEnabled);
+    public static CapabilitiesDto of(boolean chatEnabled, boolean authEnabled, boolean cloudModel) {
+        return new CapabilitiesDto(chatEnabled, chatEnabled, !chatEnabled, authEnabled, cloudModel);
     }
 }

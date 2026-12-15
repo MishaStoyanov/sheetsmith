@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.domain.dto;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ public record DataAccessRequest(@NotNull @Size(max = 500) List<@Valid @NotNull H
      * @param sheet  the sheet's name
      * @param column the column's title, or null for the whole sheet
      */
-    public record Hidden(@NotBlank String sheet, String column) {
+    public record Hidden(@NotBlank String sheet,
+                         @Pattern(regexp = "(?!\\(column [A-Z]{1,3}\\)$).*", message = "a column is hidden by its title") String column) {
     }
 }

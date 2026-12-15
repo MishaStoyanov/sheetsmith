@@ -28,7 +28,7 @@ public class HealthCheck {
 
     /** Columns whose digits are a label, not a quantity: converting them would lose zeros or meaning. */
     private static final Pattern IDENTIFIER =
-            Pattern.compile("(?i).*(phone|tel|zip|postal|code|\\bid\\b|account|iban|card).*");
+            Pattern.compile("(?iu).*(phone|mobile|телефон|моб|tel|zip|postal|code|\\bid\\b|account|iban|card).*");
     private static final Pattern DATE_TEXT =
             Pattern.compile("\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[./]\\d{1,2}[./]\\d{2,4}");
 

@@ -610,7 +610,7 @@ export default function ImproveScreen({ theme, capabilities, providerMode, onOpe
                         ? capabilities.sendsOnlyStructure
                           ? 'Cloud mode — only the sheet structure is sent, not the cells of your rows'
                           : 'Cloud mode — Improve sends the sheet structure; Chat also sends the values its queries return'
-                        : 'Local mode — your file never leaves this machine'}
+                        : providerMode === 'LOCAL' && 'Local mode — your file never leaves this machine'}
                 </span>
               </div>
               {capabilities.suggestionsEnabled && (

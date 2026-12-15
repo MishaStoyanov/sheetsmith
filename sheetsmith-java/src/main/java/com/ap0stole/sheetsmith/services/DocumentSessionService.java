@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.services;
 
+import java.util.ArrayList;
 import com.ap0stole.sheetsmith.services.excel.RevisionDiff;
 import com.ap0stole.sheetsmith.services.excel.access.AccessPolicy;
 import com.ap0stole.sheetsmith.services.excel.access.ModelCopy;
@@ -340,9 +341,22 @@ public class DocumentSessionService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    /** What the instance allows, less what the person has hidden in this document. */
+    /**
+     * What the instance allows, less what the person has hidden in this document and, for a cloud
+     * model, what looks like data about people.
+     */
     public AccessPolicy accessPolicy(DocumentSession session) {
-        return new AccessPolicy(dataModes.current(), session.getHiddenColumns());
+        return accessPolicy(currentPath(session), session.getHiddenColumns());
+    }
+
+    /** The same for a file that belongs to no session. */
+    public AccessPolicy accessPolicy(Path file, List<AccessPolicy.HiddenColumn> hidden) {
+        if (!dataModes.hidesPersonalData()) {
+            return new AccessPolicy(dataModes.current(), hidden);
+        }
+        List<AccessPolicy.HiddenColumn> all = new ArrayList<>(hidden);
+        dataModes.personalData(file).forEach(f -> all.add(new AccessPolicy.HiddenColumn(f.sheet(), f.title())));
+        return new AccessPolicy(dataModes.current(), all);
     }
 
     /** The document as the model is told about it, in the chat and in the improve flow alike. */

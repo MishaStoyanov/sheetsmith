@@ -25,10 +25,13 @@ public record DataAccessDto(DataMode mode, List<SheetAccess> sheets, List<Hidden
     }
 
     /**
-     * @param name   the column's title
-     * @param letter where it is now
-     * @param hidden whether its values are kept from the model
+     * @param name     the column's title
+     * @param letter   where it is now
+     * @param hidden   whether the person keeps its values from the model
+     * @param personal the kind of data about people it seems to hold, or null
+     * @param locked   kept from the model by the instance, because it is personal and the model is in
+     *                 the cloud
      */
-    public record ColumnAccess(String name, String letter, boolean hidden) {
+    public record ColumnAccess(String name, String letter, boolean hidden, String personal, boolean locked) {
     }
 }

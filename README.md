@@ -121,6 +121,10 @@ only. On top of that, anyone can hide columns or whole sheets of their own docum
 [backend README](sheetsmith-java/README.md#what-the-ai-may-read) says what this guarantees and what it
 does not.
 
+With a cloud model, columns that look like data about people are hidden by themselves: emails, phones,
+bank accounts, cards, document numbers, birth dates, salaries. Rules find them, so a name in a notes
+column is not recognised. An administrator can turn this off; a local model is not affected.
+
 For the whole instance, both go away with one setting. `SHEETSMITH_CHAT_ENABLED=false` makes an improve-only instance where the
 only thing that can reach the model is the sheet's structure — names, headers, column types, ranges,
 formula text —
