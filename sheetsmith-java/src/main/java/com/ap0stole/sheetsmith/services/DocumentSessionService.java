@@ -351,7 +351,16 @@ public class DocumentSessionService {
 
     /** The same for a file that belongs to no session. */
     public AccessPolicy accessPolicy(Path file, List<AccessPolicy.HiddenColumn> hidden) {
-        if (!dataModes.hidesPersonalData()) {
+        return policy(file, hidden, dataModes.hidesPersonalData());
+    }
+
+    /** What a model this instance does not run may be given. */
+    public AccessPolicy outsidePolicy(DocumentSession session) {
+        return policy(currentPath(session), session.getHiddenColumns(), dataModes.hidesPersonalDataOutside());
+    }
+
+    private AccessPolicy policy(Path file, List<AccessPolicy.HiddenColumn> hidden, boolean withoutPersonalData) {
+        if (!withoutPersonalData) {
             return new AccessPolicy(dataModes.current(), hidden);
         }
         List<AccessPolicy.HiddenColumn> all = new ArrayList<>(hidden);

@@ -65,7 +65,12 @@ public class DataModeService {
 
     /** A local model keeps everything on this machine, so there is nothing to keep from it. */
     public boolean hidesPersonalData() {
-        return row().isHidePersonalData() && "CLOUD".equals(llm.active().providerMode());
+        return hidesPersonalDataOutside() && "CLOUD".equals(llm.active().providerMode());
+    }
+
+    /** The same for a model that is not ours, which may be anywhere. */
+    public boolean hidesPersonalDataOutside() {
+        return row().isHidePersonalData();
     }
 
     public List<PersonalData.Found> personalData(Path file) {

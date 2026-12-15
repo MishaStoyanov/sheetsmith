@@ -1,5 +1,6 @@
 package com.ap0stole.sheetsmith.auth;
 
+import com.ap0stole.sheetsmith.repository.ApiKeyRepository;
 import com.ap0stole.sheetsmith.configs.AuthConfig;
 import com.ap0stole.sheetsmith.domain.entity.RefreshToken;
 import com.ap0stole.sheetsmith.domain.entity.User;
@@ -37,6 +38,7 @@ public class RefreshTokenService {
 
     private final AuthConfig authConfig;
     private final RefreshTokenRepository tokens;
+    private final ApiKeyRepository apiKeys;
 
     /** Where "now" comes from, so a test can decide what it is. */
     private final Clock clock;
@@ -112,6 +114,8 @@ public class RefreshTokenService {
 
     @Transactional
     public void revokeAllForUser(Long userId) {
+        // A key made by whoever had the old password is as good a way in as a session.
+        apiKeys.deleteByUserId(userId);
         int ended = tokens.revokeAllForUser(userId, LocalDateTime.now(clock));
         if (ended > 0) {
             log.info("Ended {} session(s) for user {}", ended, userId);

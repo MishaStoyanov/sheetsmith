@@ -59,6 +59,9 @@ class SecurityMatrixTest {
     private static final String PASSWORD = "matrix-pass-1";
 
     @Autowired
+    private com.ap0stole.sheetsmith.auth.RefreshTokenService refreshTokens;
+
+    @Autowired
     private MockMvc mvc;
 
     @Autowired
@@ -76,6 +79,7 @@ class SecurityMatrixTest {
 
     @BeforeEach
     void seed() throws Exception {
+        jdbc.update("delete from action_results where job_id in (select id from job_records where input_filename = 'matrix.xlsx')");
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
         jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null, hide_personal_data = true");
         jdbc.update("delete from chat_messages");
@@ -99,6 +103,9 @@ class SecurityMatrixTest {
 
     @AfterEach
     void tidy() {
+        jdbc.update("delete from api_keys");
+        jdbc.update("delete from recipes");
+        jdbc.update("delete from action_results where job_id in (select id from job_records where input_filename = 'matrix.xlsx')");
         jdbc.update("delete from job_records where input_filename = 'matrix.xlsx'");
         jdbc.update("update data_access_settings set data_mode = 'FULL', narrowed_at = null, hide_personal_data = true");
         jdbc.update("delete from chat_messages");
@@ -110,6 +117,91 @@ class SecurityMatrixTest {
     }
 
     // ── The instance's own configuration ──────────────────────────────────────
+
+    @Test
+    @DisplayName("a key opens documents with an ordinary user's rights, and nothing of the instance")
+    void keysAreNarrow() throws Exception {
+        String key = "Bearer " + newKey(asSuper);
+        String own = openSession(key);
+        mvc.perform(get("/api/chat/sessions/" + own).header("Authorization", key)).andExpect(status().isOk());
+        mvc.perform(get("/api/chat/sessions/" + own).header("Authorization", asSuper)).andExpect(status().isOk());
+
+        // The superadmin sees everybody's documents; a key of theirs, left in some config file, does not.
+        mvc.perform(get("/api/chat/sessions/" + openSession(asUser)).header("Authorization", key))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/chat/sessions/" + own).header("Authorization", key)).andExpect(status().isForbidden());
+        for (String path : new String[]{"/api/settings", "/api/settings/data-access", "/api/keys", "/api/auth/me",
+                "/api/users/me", "/api/recipesandmore", "/api/chat/sessions/../../settings"}) {
+            mvc.perform(get(path).header("Authorization", key)).andExpect(result ->
+                    assertThat(result.getResponse().getStatus()).as(path).isIn(400, 401, 403));
+        }
+        mvc.perform(post("/api/keys").header("Authorization", key).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"more\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/recipes").header("Authorization", key + "x")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("a key is shown once, belongs to one person, and dies when deleted or when the password changes")
+    void keysCanBeWithdrawn() throws Exception {
+        String plain = newKey(asUser);
+        String listed = mvc.perform(get("/api/keys").header("Authorization", asUser)).andReturn().getResponse().getContentAsString();
+        assertThat(listed).contains(plain.substring(0, 9)).doesNotContain(plain);
+        assertThat(jdbc.queryForObject("select key_hash from api_keys", String.class)).isNotEqualTo(plain);
+        long id = json.readTree(listed).get(0).get("id").asLong();
+
+        mvc.perform(delete("/api/keys/" + id).header("Authorization", asAdmin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/recipes").header("Authorization", "Bearer " + plain)).andExpect(status().isOk());
+        mvc.perform(delete("/api/keys/" + id).header("Authorization", asUser)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/recipes").header("Authorization", "Bearer " + plain)).andExpect(status().isUnauthorized());
+
+        String second = newKey(asUser);
+        refreshTokens.revokeAllForUser(userId);
+        mvc.perform(get("/api/recipes").header("Authorization", "Bearer " + second)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("a recipe runs on a file in one call with a key, and an outside model gets no personal data")
+    void oneCall() throws Exception {
+        String key = "Bearer " + newKey(asUser);
+        byte[] people;
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(); var out = new java.io.ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("People");
+            String[][] rows = {{"Name", "Email"}, {"ann", "ann@example.com"}};
+            for (int r = 0; r < 2; r++) for (int c = 0; c < 2; c++) {
+                (c == 0 ? sheet.createRow(r) : sheet.getRow(r)).createCell(c).setCellValue(rows[r][c]);
+            }
+            workbook.write(out);
+            people = out.toByteArray();
+        }
+        MockMultipartFile file = new MockMultipartFile("file", "matrix.xlsx", null, people);
+        String session = json.readTree(mvc.perform(multipart("/api/chat/sessions").file(file).header("Authorization", key))
+                .andReturn().getResponse().getContentAsString()).get("sessionId").asText();
+
+        mvc.perform(post("/api/chat/sessions/" + session + "/query").header("Authorization", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tool\":\"RUN_SQL\",\"args\":{\"sql\":\"SELECT * FROM People\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).contains("ann").doesNotContain("example.com"));
+        mvc.perform(post("/api/chat/sessions/" + session + "/query").header("Authorization", key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tool\":\"DELETE_SHEET\",\"args\":{}}"))
+                .andExpect(status().isBadRequest());
+
+        String recipe = json.readTree(mvc.perform(post("/api/recipes").header("Authorization", key).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"" + session + "\",\"name\":\"n\",\"steps\":[{\"index\":0,\"type\":\"SET_CELL_VALUE\",\"properties\":{\"cell\":\"B1\",\"value\":\"Mail\",\"sheetName\":\"People\"}}]}"))
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+        byte[] done = mvc.perform(multipart("/api/recipes/" + recipe + "/run").file(file).header("Authorization", key))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getHeader("X-SheetSmith-Status")).isEqualTo("COMPLETED"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(done))) {
+            assertThat(workbook.getSheet("People").getRow(0).getCell(1).getStringCellValue()).isEqualTo("Mail");
+        }
+    }
+
+    private String newKey(String token) throws Exception {
+        return json.readTree(mvc.perform(post("/api/keys").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"matrix\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("key").asText();
+    }
 
     @Test
     @DisplayName("hidden columns are kept with the document, and a column that is not there is refused")

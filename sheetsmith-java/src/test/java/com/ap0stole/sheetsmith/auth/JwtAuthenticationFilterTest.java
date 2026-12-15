@@ -28,7 +28,7 @@ class JwtAuthenticationFilterTest {
 
     private final AuthConfig authConfig = new AuthConfig();
     private final AccessTokenService accessTokens = mock(AccessTokenService.class);
-    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(authConfig, accessTokens);
+    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(authConfig, accessTokens, mock(ApiKeyService.class));
 
     @BeforeEach
     void signTokenIn() {
